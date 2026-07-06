@@ -200,6 +200,30 @@ await test('assembleCmykPdf: JPEG path parses, uses DCTDecode, beats Flate on si
   await PDFDocument.load(jpg);
 });
 
+await test('assembleCmykPdf: JPEG path declares explicit inverting /Decode array (Ghostscript/Acrobat compatibility)', async () => {
+  // Regression test for a real colour-inversion bug: encodeCmykJpeg stores samples
+  // inverted (255-ink) with an Adobe APP14 marker, a convention standalone JPEG
+  // decoders (jpeg-js, Pillow, libjpeg) auto-invert back correctly. But when that
+  // same JPEG is embedded via DCTDecode inside a PDF image XObject, real PDF
+  // consumers (verified with Ghostscript; also reported by a user testing in
+  // Adobe Acrobat/Reader) do NOT apply that auto-invert — they hand the raw
+  // (still-inverted) samples straight to the DeviceCMYK colour space, so without
+  // an explicit /Decode override the page renders fully inverted (e.g. a solid
+  // orange frame with bleed + crop marks came out navy blue in Acrobat).
+  const w = 8, h = 8;
+  const cmyk = solidCmyk(w, h, 230, 90, 20); // orange
+  const page = { cmyk, imgW: w, imgH: h, ptW: 50, ptH: 50, bleedPt: 0 };
+  const jpg = PDFCore.assembleCmykPdf([page], { compression: 'jpeg', jpegQuality: 85 });
+  const flate = PDFCore.assembleCmykPdf([page], { compression: 'flate' });
+  const sJpg = dec.decode(jpg);
+  const sFlate = dec.decode(flate);
+  assert.ok(sJpg.includes('/Decode [1 0 1 0 1 0 1 0]'),
+    'JPEG-compressed CMYK image must declare an explicit inverting /Decode array');
+  assert.ok(!sFlate.includes('/Decode'),
+    'Flate path stores literal (non-inverted) ink values and needs no /Decode override');
+  await PDFDocument.load(jpg);
+});
+
 await test('dedupeStreams: collapses identical streams and repoints references', async () => {
   const doc = await PDFDocument.create();
   const ctx = doc.context;

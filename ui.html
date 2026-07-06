@@ -308,8 +308,19 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       endObj();
 
       startObj(o.imageN);
+      // The JPEG path stores samples inverted (255 - ink) with an Adobe APP14
+      // marker — the convention followed by Photoshop and respected by generic
+      // JPEG decoders (jpeg-js, Pillow, libjpeg) that auto-invert 4-component
+      // Adobe-marked data. However, real PDF consumers (Ghostscript, Acrobat)
+      // do NOT apply that auto-invert when the JPEG is embedded via DCTDecode
+      // inside a PDF image XObject — verified by rendering through Ghostscript,
+      // which showed fully inverted colours (e.g. orange → navy blue) without
+      // this. An explicit /Decode array makes the PDF-level mapping correct
+      // for every PDF renderer regardless of Adobe-marker heuristics, while the
+      // raw JPEG stream itself remains correct when opened as a standalone file.
+      const decodeArr = useJpeg ? ' /Decode [1 0 1 0 1 0 1 0]' : '';
       push(`<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH}` +
-        ` /ColorSpace /DeviceCMYK /BitsPerComponent 8 /Filter /${imageFilter} /Length ${comp.length} >>\nstream\n`);
+        ` /ColorSpace /DeviceCMYK /BitsPerComponent 8${decodeArr} /Filter /${imageFilter} /Length ${comp.length} >>\nstream\n`);
       push(comp);
       push('\nendstream\n');
       endObj();
