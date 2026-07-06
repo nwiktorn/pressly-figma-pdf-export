@@ -126,13 +126,12 @@ body[data-theme="dark"] .brand-logo svg.brand-logo-dark { display: block; }
 .empty-state { text-align: center; padding: 30px 16px; color: var(--faint); font-size: 12px; }
 
 /* ─── page order (inline trigger) ─── */
-.order-card { margin-top: 0; flex: 0 0 auto; display: flex; flex-direction: column; }
-.order-card .card-b { display: flex; flex-direction: column; }
-.arrange-btn { width: 100%; display: flex; align-items: center; gap: 9px; padding: 9px 11px; border: 1px solid var(--border-2); border-radius: 10px; background: var(--surface-2); color: var(--fg); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background .14s, border-color .14s, box-shadow .14s; }
+.arrange-btn { flex: 0 0 auto; width: 100%; display: flex; align-items: center; gap: 9px; padding: 9px 11px; border: 1px solid var(--border-2); border-radius: 10px; background: var(--surface-2); color: var(--fg); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background .14s, border-color .14s, box-shadow .14s; }
 .arrange-btn:hover { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px var(--accent-soft); }
 .arrange-btn:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .arrange-btn svg { width: 18px; height: 18px; flex: none; color: var(--accent); }
 .arrange-btn #btnArrangeLbl { flex: 1; text-align: left; }
+.arrange-btn .meta { font-size: 11px; color: var(--faint); font-family: var(--mono); }
 .arrange-chev { flex: none; color: var(--faint); display: grid; place-items: center; }
 .arrange-chev svg { width: 16px; height: 16px; }
 
@@ -164,9 +163,9 @@ body.reordering, body.reordering * { cursor: grabbing !important; }
 .page-card:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .page-card.dragging { opacity: .55; transform: scale(.97); box-shadow: 0 10px 26px rgba(37,43,74,.16); border-color: #d2d5e4; }
 .page-card.drop-before::before,
-.page-card.drop-after::after { content: ""; position: absolute; left: 8px; right: 8px; height: 3px; border-radius: 99px; background: linear-gradient(90deg,var(--g1),var(--g2),var(--g3)); box-shadow: 0 0 0 3px rgba(91,91,240,.12); pointer-events: none; }
-.page-card.drop-before::before { top: -5px; }
-.page-card.drop-after::after { bottom: -5px; }
+.page-card.drop-after::after { content: ""; position: absolute; top: 6px; bottom: 6px; width: 3px; border-radius: 99px; background: linear-gradient(180deg,var(--g1),var(--g2),var(--g3)); box-shadow: 0 0 0 3px rgba(91,91,240,.12); pointer-events: none; }
+.page-card.drop-before::before { left: -8px; }
+.page-card.drop-after::after { right: -8px; }
 .pc-num { position: absolute; top: 8px; left: 8px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; background: var(--accent-soft); color: var(--accent); font-size: 11.5px; font-weight: 700; font-family: var(--mono); z-index: 1; }
 .pc-grip { position: absolute; top: 8px; right: 8px; width: 16px; height: 16px; color: var(--faint); display: grid; place-items: center; opacity: .55; }
 .pc-thumb { aspect-ratio: 4/3; border-radius: 8px; border: 1px solid var(--border-2); background: repeating-conic-gradient(#eef0f7 0% 25%, #f7f8fc 0% 50%) 0/14px 14px center/contain no-repeat; }
@@ -363,19 +362,12 @@ input[type=range] { accent-color: var(--accent); }
         </div>
       </div>
     </div>
-    <div class="card order-card hidden" id="pageOrderCard">
-      <div class="card-h">
-        <span class="ttl">Page order</span>
-        <span class="meta" id="pageOrderCount"></span>
-      </div>
-      <div class="card-b">
-        <button class="arrange-btn" id="btnArrangePages" type="button">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M16 9l3 3-3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/></svg>
-          <span id="btnArrangeLbl">Arrange pages</span>
-          <span class="arrange-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-        </button>
-      </div>
-    </div>
+    <button class="arrange-btn hidden" id="btnArrangePages" type="button">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M16 9l3 3-3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/></svg>
+      <span id="btnArrangeLbl">Arrange pages</span>
+      <span class="meta" id="pageOrderCount"></span>
+      <span class="arrange-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    </button>
   </div>
 
   <!-- RIGHT: SETTINGS STACK -->
@@ -570,7 +562,6 @@ const I18N = {
     loadingFrames: 'Loading frames...',
     noFrames: 'No frames on this page',
     scanError: 'Could not scan frames:',
-    pageOrder: 'Page order',
     orderHint: 'Drag pages, or focus a page and use the arrow keys, to set the order in the merged PDF.',
     orderHintKb: 'Use arrow keys to reorder',
     arrangePages: 'Arrange pages',
@@ -658,7 +649,6 @@ const I18N = {
     loadingFrames: 'Ładowanie ramek...',
     noFrames: 'Brak ramek na tej stronie',
     scanError: 'Nie udało się przeskanować ramek:',
-    pageOrder: 'Kolejność stron',
     orderHint: 'Przeciągnij stronę albo zaznacz ją i użyj strzałek, aby ustawić kolejność w scalonym PDF-ie.',
     orderHintKb: 'Użyj strzałek, aby zmienić kolejność',
     arrangePages: 'Dostosuj układ stron',
@@ -792,7 +782,6 @@ function applyLocale() {
   setText('.col-l > .card .ttl', t('frames'));
   setText('#selectAll', t('selectAll'));
   setText('#deselectAll', t('deselectAll'));
-  setText('#pageOrderCard .ttl', t('pageOrder'));
   setText('#btnArrangeLbl', t('arrangePages'));
   setText('#pageOrderModalTitle', t('arrangeTitle'));
   setText('#pageOrderModalHint', t('orderHint'));
@@ -1083,10 +1072,10 @@ function clearDropTargets() {
 }
 
 function renderPageOrder() {
-  const card = $('pageOrderCard');
+  const btn = $('btnArrangePages');
   const selected = pageOrder.filter(isFrameChecked);
   const show = S.mode === 'multi' && selected.length > 1;
-  card.classList.toggle('hidden', !show);
+  btn.classList.toggle('hidden', !show);
   $('pageOrderCount').textContent = show ? plural('pagesCount', selected.length) : '';
   if ($('pageOrderModal').classList.contains('visible')) renderPageOrderGrid();
 }
@@ -1141,7 +1130,9 @@ function renderPageOrderGrid() {
       e.preventDefault();
       if (!draggingPageId || draggingPageId === id) return;
       const r = el.getBoundingClientRect();
-      const afterTarget = e.clientY > r.top + r.height / 2;
+      // Grid layout: neighbours are left/right (not above/below), so the
+      // insertion indicator must react to horizontal pointer position.
+      const afterTarget = e.clientX > r.left + r.width / 2;
       clearDropTargets();
       el.classList.toggle('drop-before', !afterTarget);
       el.classList.toggle('drop-after', afterTarget);
@@ -1150,7 +1141,7 @@ function renderPageOrderGrid() {
       e.preventDefault();
       if (!draggingPageId || draggingPageId === id) return;
       const r = el.getBoundingClientRect();
-      movePage(draggingPageId, id, e.clientY > r.top + r.height / 2);
+      movePage(draggingPageId, id, e.clientX > r.left + r.width / 2);
       clearDropTargets();
       renderPageOrderGrid();
     });
