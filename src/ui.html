@@ -215,7 +215,7 @@ body.reordering, body.reordering * { cursor: grabbing !important; }
 .dpi-dim { color: var(--faint); }
 
 /* ── bleed / crop-marks preview ── */
-.bp-stage { position: relative; height: 132px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: repeating-conic-gradient(#eef0f7 0% 25%, #f7f8fc 0% 50%) 0/14px 14px; overflow: hidden; }
+.bp-stage { position: relative; height: 190px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: repeating-conic-gradient(#eef0f7 0% 25%, #f7f8fc 0% 50%) 0/14px 14px; overflow: hidden; }
 .bp-media { position: relative; background: #fff; box-shadow: 0 0 0 1px var(--border-2); border-radius: 2px; transition: width .12s ease, height .12s ease; }
 .bp-bleed { position: absolute; border: 1.4px dashed #d9772e; border-radius: 1px; display: none; }
 .bp-trim { position: absolute; border: 1.4px solid var(--fg); background-color: var(--surface-2); background-size: cover; background-position: center; background-repeat: no-repeat; }
@@ -480,7 +480,8 @@ input[type=range] { accent-color: var(--accent); }
       <div class="eyebrow" id="previewLbl" style="margin-bottom:8px">Preview</div>
       <div class="bp-stage" id="bpStage">
         <div class="bp-media" id="bpMedia">
-          <div class="bp-bleed" id="bpBleed"><div class="bp-trim" id="bpTrim"></div></div>
+          <div class="bp-bleed" id="bpBleed"></div>
+          <div class="bp-trim" id="bpTrim"></div>
           <div class="bp-marks" id="bpMarks"></div>
         </div>
       </div>
