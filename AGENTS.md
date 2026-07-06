@@ -40,7 +40,7 @@ Everything runs **locally inside the plugin** — no network calls, no uploads.
 | `assets/CoatedFOGRA39.icc` | Default CMYK output profile, embedded for PDF/X (see `NOTICE.md`). |
 | `assets/icon.svg` | Plugin icon for the Community listing. |
 | `build.mjs` | Inlines vendored libs + app modules + ICC profile into `ui.html`. |
-| `test/pdf-core.test.mjs` | Node test suite (`npm test`). 31 tests. |
+| `test/pdf-core.test.mjs` | Node test suite (`npm test`). 32 tests. |
 | `docs/community.md` | Figma Community listing copy + publish checklist. |
 | `publikacja/screenshots/` | Prepared PNG screenshots for the Figma Community listing. |
 | `docs/size-optimization.md` | **Design doc** — why Figma vector PDFs are large (6-digit coords) and the planned precision-reduction shrink that beats Ghostscript while keeping text selectable. |
@@ -118,6 +118,20 @@ All UI state is the `S` object in `src/ui.html`.
 - **White background** toggle (CMYK canvas fill).
 - **Metadata**: title/author + CreationDate/ModDate + trailer `/ID`. (Previously
   the CMYK path dropped all metadata — fixed.)
+- **Live bleed/crop-marks preview** in the Print options card (`updateBleedPreview()`
+  in `src/ui.html`, `#bpStage`/`#bpMedia`/`#bpBleed`/`#bpTrim`/`#bpMarks`). A
+  schematic diagram — trim box (with the selected frame's thumbnail as
+  background), dashed bleed box, and 8 crop-mark ticks — computed in mm using the
+  **exact same geometry constants** as the real PDF builders (`gapMm=2, lenMm=5,
+  bufMm=1`, mirroring `gap`/`mlen`/`MM_TO_PT` in `addCropMarksRgb`/
+  `assembleCmykPdf`), so what the user sees before export matches the real
+  output. Recomputed on `bleedCheck`/`bleedMm`/`cropCheck` change, frame
+  selection/mode/profile change (`updateBtn()`), thumbnail load, and print-card
+  collapse/expand. **Gotcha:** `#bpBleed` and `#bpTrim` must be direct sibling
+  children of `#bpMedia` (all `position:absolute`) — nesting one inside the other
+  changes which element is the containing block for `left`/`top`, silently
+  breaking the centering (this exact bug shipped once and was fixed by
+  flattening the hierarchy).
 
 ### CMYK colour & files
 - **Ink limit / GCR** (`rgbaToCmyk(rgba,w,h,inkLimit)`): caps total ink coverage
@@ -185,17 +199,42 @@ All UI state is the `S` object in `src/ui.html`.
   repo). Its tokens/patterns now live in the `src/ui.html` style block — match
   those when making UI changes.
 - **`prefers-reduced-motion`**: all conic animations disabled automatically.
+- **`<button>` elements need an explicit `color` in every theme.** Browsers apply
+  their own default button text colour (effectively black) unless CSS sets
+  `color` explicitly — it is *not* enough to rely on inheriting `--fg` from the
+  body. The `.pill` buttons (DPI scale / RGB optimization pill groups) were
+  missing this and rendered near-invisible black text in dark mode until
+  `color: var(--fg)` was added to the base `.pill` rule. When adding new button
+  styles, always set `color` explicitly (check both light and dark themes).
 
 ---
 
 ## 6. Non-obvious decisions / gotchas (READ before touching these)
 
-- **CMYK JPEG inversion (Adobe convention).** `encodeCmykJpeg` stores samples
-  **inverted** (`255 - ink`) and writes an **Adobe APP14 marker (transform 0)**.
-  PDF readers/RIPs invert CMYK DCTDecode images that carry this marker, so the
-  PDF image needs **no `/Decode` array**. Verified by round-tripping through
-  `jpeg-js` (same Adobe heuristic as pdf.js/Acrobat): white→white, black→black,
-  red→red exactly. If you change the encoder, keep that test green.
+- **CMYK JPEG inversion (Adobe convention) — and the explicit `/Decode` fix.**
+  `encodeCmykJpeg` stores samples **inverted** (`255 - ink`) and writes an
+  **Adobe APP14 marker (transform 0)**. This is the correct, standard
+  Photoshop/Adobe convention, and **standalone JPEG decoders** (jpeg-js, Pillow,
+  libjpeg) auto-invert it back correctly when opening the JPEG on its own — that
+  round-trip is what `test/pdf-core.test.mjs` verifies via jpeg-js.
+  **However**, when that same JPEG is embedded via `/Filter /DCTDecode` inside a
+  PDF image XObject, real PDF consumers do **NOT** apply that auto-invert — they
+  pass the raw (still-inverted) DCT samples straight to the `DeviceCMYK` colour
+  space. This was verified two ways: rendering a solid-orange test PDF through
+  Ghostscript (`gswin64c -sDEVICE=png16m`) showed it inverted to navy blue, and a
+  user independently reported the same inversion (orange→navy, green→magenta) in
+  real Adobe Acrobat/Reader, with CMYK+JPEG+bleed+crop-marks export. **Fix:**
+  `assembleCmykPdf` now adds an explicit `/Decode [1 0 1 0 1 0 1 0]` array to the
+  image XObject dict **only for the JPEG path** (`useJpeg` in the code) — this
+  makes the PDF-level colour mapping correct for every renderer regardless of
+  whether it honours the Adobe marker heuristic, while the raw JPEG stream is
+  unchanged and still round-trips correctly when opened standalone. The Flate
+  path stores literal (non-inverted) ink values and must **not** get a `/Decode`
+  override. A regression test asserts the array is present for JPEG and absent
+  for Flate. **If you ever touch this again: don't trust an isolated
+  jpeg-js/Pillow round-trip alone to "prove" PDF-embedded CMYK JPEG colours are
+  correct — always also render the actual assembled PDF through Ghostscript (or
+  another real PDF interpreter) and eyeball the pixels.**
 - **The CMYK encoder is a hand-rolled baseline JPEG encoder** (4 components,
   shared quant + Huffman tables, no subsampling). `canvas.toBlob('image/jpeg')`
   cannot produce CMYK, hence the custom encoder. DCT/Huffman internals follow the
@@ -247,16 +286,22 @@ All UI state is the `S` object in `src/ui.html`.
 `npm test` runs `test/pdf-core.test.mjs` (no framework, Node assert). Covers:
 RGB→CMYK conversion + ink limit, CMYK PDF geometry/metadata/PDF-X/`/ID`, the real
 FOGRA39 profile + ICC inflate roundtrip, the CMYK JPEG encoder (markers + colour
-round-trip via jpeg-js + size vs Flate), stream dedup (repointing, no-op,
-full-font multi-page shrink), and `optimizeStreams` / `reduceOperatorPrecision`
-(tokenizer: strings/hex/inline-image/colour-preserve/binary-guard + end-to-end
-reduce+redeflate integration). **31 tests total.**
+round-trip via jpeg-js + size vs Flate), the explicit `/Decode` array required
+for correct colours when the JPEG is embedded in a PDF (present for `jpeg`,
+absent for `flate`), stream dedup (repointing, no-op, full-font multi-page
+shrink), and `optimizeStreams` / `reduceOperatorPrecision` (tokenizer:
+strings/hex/inline-image/colour-preserve/binary-guard + end-to-end
+reduce+redeflate integration). **32 tests total.**
 
 The pure logic is Node-testable precisely because `pdf-core.js`/`pdf-merge.js`
 take their dependencies (pako, PDFLib) by injection and avoid the DOM. **What is
 NOT covered: the live Figma runtime** (DOM wiring, canvas, clientStorage,
-thumbnails, and how CMYK-JPEG looks in Acrobat/a real RIP) — verify those by
-importing the plugin in Figma.
+thumbnails) — verify those by importing the plugin in Figma. For CMYK+JPEG
+colour correctness specifically, an isolated jpeg-js/Pillow round-trip is
+**not sufficient** (see the `/Decode` gotcha above) — render the actual
+assembled PDF with a real interpreter (Ghostscript: `gswin64c -dNOPAUSE -dBATCH
+-sDEVICE=png16m -r150 -sOutputFile=out.png in.pdf`) and inspect pixels whenever
+touching the CMYK JPEG path.
 
 ---
 
@@ -268,7 +313,12 @@ filename templates, release prep · CMYK JPEG · DPI readout · font/image dedup
   **Aurora UI redesign** (two-column 900 px layout, animated conic-gradient borders,
 Google/Gemini palette, Finally logo, SVG icons, accessible collapsible cards) · RGB precision
 optimization · page ordering for merged PDFs · explicit CMYK raster quality
-controls · light/dark and EN/PL preferences · Community screenshot set.
+controls · light/dark and EN/PL preferences · Community screenshot set ·
+**live bleed/crop-marks preview** in Print options · **CMYK JPEG colour
+inversion fix** (explicit `/Decode` array — orange/green no longer render as
+navy/magenta in Ghostscript/Acrobat when JPEG compression + bleed/crop marks are
+combined) · **dark mode pill button text fix** (`.pill` now sets an explicit
+`color`).
 
 Possible next steps (not started):
 - **Image downscale/JPEG in the RGB path** — complementary lever for a CV with a
@@ -280,6 +330,10 @@ Possible next steps (not started):
   can briefly freeze the UI.
 - **Multi-node single export** to avoid font duplication at the source.
 - Community publish (icon→PNG, cover, screenshots; see `docs/community.md`).
+- **Audit other UI controls for the same "missing explicit `color` on
+  `<button>`" class of bug** that caused the dark-mode `.pill` regression —
+  a quick visual pass over both themes after any new control is added is
+  cheaper than relying on inheritance assumptions.
 
 ---
 
