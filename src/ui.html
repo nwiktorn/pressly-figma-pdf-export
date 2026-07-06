@@ -214,6 +214,16 @@ body.reordering, body.reordering * { cursor: grabbing !important; }
 .dpi-big { font-size: 13px; font-weight: 600; color: var(--fg); letter-spacing: 0.2px; }
 .dpi-dim { color: var(--faint); }
 
+/* ── bleed / crop-marks preview ── */
+.bp-stage { position: relative; height: 132px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: repeating-conic-gradient(#eef0f7 0% 25%, #f7f8fc 0% 50%) 0/14px 14px; overflow: hidden; }
+.bp-media { position: relative; background: #fff; box-shadow: 0 0 0 1px var(--border-2); border-radius: 2px; transition: width .12s ease, height .12s ease; }
+.bp-bleed { position: absolute; border: 1.4px dashed #d9772e; border-radius: 1px; display: none; }
+.bp-trim { position: absolute; border: 1.4px solid var(--fg); background-color: var(--surface-2); background-size: cover; background-position: center; background-repeat: no-repeat; }
+.bp-marks { position: absolute; inset: 0; pointer-events: none; }
+.bp-mark { position: absolute; background: var(--fg); }
+.bp-caption { margin-top: 8px; font-size: 11px; color: var(--faint); font-family: var(--mono); text-align: center; }
+.bp-caption b { color: var(--fg); font-weight: 600; }
+
 /* ── form rows ── */
 .row { display: flex; align-items: center; gap: 10px; padding: 7px 0; }
 .row .lbl { font-size: 12.5px; color: var(--muted); flex: 1; }
@@ -466,6 +476,15 @@ input[type=range] { accent-color: var(--accent); }
       <label class="check"><input type="checkbox" id="cropCheck"><span class="lbl">Crop marks</span><span class="badge">crop marks</span></label>
       <div class="divider"></div>
       <label class="check"><input type="checkbox" id="whiteBgCheck" checked><span class="lbl">White background under artwork</span><span class="badge">CMYK</span></label>
+      <div class="divider"></div>
+      <div class="eyebrow" id="previewLbl" style="margin-bottom:8px">Preview</div>
+      <div class="bp-stage" id="bpStage">
+        <div class="bp-media" id="bpMedia">
+          <div class="bp-bleed" id="bpBleed"><div class="bp-trim" id="bpTrim"></div></div>
+          <div class="bp-marks" id="bpMarks"></div>
+        </div>
+      </div>
+      <div class="bp-caption" id="bpCaption"></div>
     </div>
   </div>
 
@@ -637,6 +656,10 @@ const I18N = {
     dpiMore: '({name}; others proportional)',
     clickDownloadAgain: 'Click to download again',
     off: 'off',
+    preview: 'Preview',
+    previewSelectHint: 'Select a frame to preview bleed & crop marks',
+    previewSheet: 'Sheet',
+    previewTrim: 'Trim',
   },
   pl: {
     themeAria: 'Motyw',
@@ -724,6 +747,10 @@ const I18N = {
     dpiMore: '({name}; pozostałe proporcjonalnie)',
     clickDownloadAgain: 'Kliknij, aby pobrać ponownie',
     off: 'wył.',
+    preview: 'Podgląd',
+    previewSelectHint: 'Zaznacz ramkę, aby zobaczyć podgląd spadów i znaczników cięcia',
+    previewSheet: 'Arkusz',
+    previewTrim: 'Przycięcie',
   },
 };
 
@@ -822,6 +849,7 @@ function applyLocale() {
   $('bleedMm').setAttribute('aria-label', t('margin'));
   setText('#printBody .check:nth-of-type(2) .lbl', t('cropMarks'));
   setText('#printBody .check:nth-of-type(3) .lbl', t('whiteBg'));
+  setText('#previewLbl', t('preview'));
   setText('#metaHeader .ttl', t('metadata'));
   setText('#metaBody .row:nth-child(1) .lbl', t('title'));
   setText('#metaBody .row:nth-child(2) .lbl', t('author'));
@@ -940,6 +968,10 @@ syncQualityControls();
     const card = this.closest('.card');
     const collapsed = card.classList.toggle('col');
     this.setAttribute('aria-expanded', String(!collapsed));
+    // The preview stage is 0×0 while its card is collapsed (display:none), so
+    // the scale computed then would be meaningless — recompute once it's
+    // actually visible again.
+    if (card.id === 'printCard' && !collapsed) updateBleedPreview();
   });
 });
 
@@ -948,12 +980,14 @@ $('bleedCheck').addEventListener('change', e => {
   S.bleed = e.target.checked;
   $('bleedRow').classList.toggle('hidden', !S.bleed);
   updateBadges();
+  updateBleedPreview();
 });
 $('bleedMm').addEventListener('input', e => {
   S.bleedMm = parseFloat(e.target.value) || 3;
   updateBadges();
+  updateBleedPreview();
 });
-$('cropCheck').addEventListener('change', e => { S.cropMarks = e.target.checked; });
+$('cropCheck').addEventListener('change', e => { S.cropMarks = e.target.checked; updateBleedPreview(); });
 $('whiteBgCheck').addEventListener('change', e => { S.whiteBg = e.target.checked; });
 $('inkLimit').addEventListener('input', e => {
   const v = parseInt(e.target.value, 10);
@@ -1054,6 +1088,7 @@ function updateBtn() {
   $('btnExportLbl').textContent = lbl;
   renderPageOrder();
   updateDpiReadout();
+  updateBleedPreview();
 }
 
 function movePage(dragId, targetId, afterTarget) {
@@ -1199,6 +1234,87 @@ function updateDpiReadout() {
   el.innerHTML = `<span class="dpi-big">${dpi} DPI</span> · ${detail}`;
 }
 
+// Live schematic of the trim/bleed/crop-marks geometry so users can see the
+// effect of Print options before exporting, instead of only after export.
+// Mirrors the exact margins addCropMarksRgb()/buildCmykPdf() will use (same
+// gap/mark-length constants, kept in sync with those functions) but is a
+// pure visual diagram, not the real artwork — Figma only ever exports pixels
+// inside the frame bounds, so it can't show content that would bleed beyond
+// the frame edge; it shows scale/placement, not real overflow art.
+function updateBleedPreview() {
+  const stage = $('bpStage');
+  if (!stage) return;
+  const mediaEl = $('bpMedia'), bleedEl = $('bpBleed'), trimEl = $('bpTrim'), marksEl = $('bpMarks'), caption = $('bpCaption');
+  const f = getSelectedFrames()[0] || frames[0];
+  if (!f) {
+    stage.classList.add('empty');
+    mediaEl.style.width = mediaEl.style.height = '';
+    bleedEl.style.display = 'none';
+    marksEl.innerHTML = '';
+    caption.textContent = t('previewSelectHint');
+    return;
+  }
+  stage.classList.remove('empty');
+
+  const trimW = f.width / 96 * 25.4, trimH = f.height / 96 * 25.4;
+  const bleedMm = S.bleed ? S.bleedMm : 0;
+  const gapMm = 2, lenMm = 5, bufMm = 1;          // matches gap/len/+MM in addCropMarksRgb
+  const markReserveMm = S.cropMarks ? Math.max(bleedMm, gapMm) + lenMm + bufMm : 0;
+  const mMm = Math.max(bleedMm, markReserveMm);   // trim → media margin
+  const mediaW = trimW + mMm * 2, mediaH = trimH + mMm * 2;
+
+  const stageRect = stage.getBoundingClientRect();
+  const padPx = 14;
+  const availW = Math.max(stageRect.width - padPx * 2, 40);
+  const availH = Math.max(stageRect.height - padPx * 2, 40);
+  const scale = Math.min(availW / mediaW, availH / mediaH);
+
+  const mediaWpx = mediaW * scale, mediaHpx = mediaH * scale;
+  mediaEl.style.width = mediaWpx + 'px';
+  mediaEl.style.height = mediaHpx + 'px';
+
+  const trimInsetPx = mMm * scale;
+  const trimWpx = trimW * scale, trimHpx = trimH * scale;
+  trimEl.style.left = trimInsetPx + 'px';
+  trimEl.style.top = trimInsetPx + 'px';
+  trimEl.style.width = trimWpx + 'px';
+  trimEl.style.height = trimHpx + 'px';
+  const thumbUrl = thumbUrls.get(f.id);
+  trimEl.style.backgroundImage = thumbUrl ? `url(${thumbUrl})` : '';
+
+  if (S.bleed) {
+    const bleedInsetPx = (mMm - bleedMm) * scale;
+    bleedEl.style.left = bleedInsetPx + 'px';
+    bleedEl.style.top = bleedInsetPx + 'px';
+    bleedEl.style.width = (trimWpx + bleedMm * scale * 2) + 'px';
+    bleedEl.style.height = (trimHpx + bleedMm * scale * 2) + 'px';
+    bleedEl.style.display = 'block';
+  } else {
+    bleedEl.style.display = 'none';
+  }
+
+  marksEl.innerHTML = '';
+  if (S.cropMarks) {
+    const offPx = (bleedMm > 0 ? bleedMm : gapMm) * scale, lenPx = lenMm * scale, th = 1.2;
+    const left = trimInsetPx, right = trimInsetPx + trimWpx, top = trimInsetPx, bottom = trimInsetPx + trimHpx;
+    const mk = (x, y, w, h) => {
+      const d = document.createElement('div');
+      d.className = 'bp-mark';
+      d.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+      marksEl.appendChild(d);
+    };
+    [[left, top, -1, -1], [right, top, 1, -1], [left, bottom, -1, 1], [right, bottom, 1, 1]].forEach(([cx, cy, dx, dy]) => {
+      mk(dx < 0 ? cx - offPx - lenPx : cx + offPx, cy - th / 2, lenPx, th);
+      mk(cx - th / 2, dy < 0 ? cy - offPx - lenPx : cy + offPx, th, lenPx);
+    });
+  }
+
+  const fmt = n => (Math.round(n * 10) / 10).toString();
+  caption.innerHTML = (S.bleed || S.cropMarks)
+    ? `${t('previewSheet')} <b>${fmt(mediaW)}×${fmt(mediaH)} mm</b> · ${t('previewTrim')} <b>${fmt(trimW)}×${fmt(trimH)} mm</b>`
+    : `${t('previewTrim')} <b>${fmt(trimW)}×${fmt(trimH)} mm</b>`;
+}
+
 function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
 // ─── Settings persistence (figma.clientStorage) ───────────────────────────────
@@ -1330,6 +1446,7 @@ window.onmessage = async evt => {
       holder.style.backgroundImage = `url(${url})`;
       holder.classList.add('loaded');
     });
+    updateBleedPreview();
   }
   if (msg.type === 'progress') {
     const pct = Math.round(msg.current / msg.total * 65);
