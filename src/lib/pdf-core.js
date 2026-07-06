@@ -102,7 +102,7 @@
 
   // ── CMYK PDF assembler ──────────────────────────────────────────────────────
   // pages: [{ cmyk:Uint8Array, imgW, imgH, ptW, ptH, bleedPt }]
-  // opts:  { cropMarks, meta:{title,author,creator}, pdfx, iccProfile, outputCondition }
+  // opts:  { cropMarks, meta:{title,author,subject,creator}, pdfx, iccProfile, outputCondition }
   function assembleCmykPdf(pages, opts) {
     opts = opts || {};
     const meta = opts.meta || {};
@@ -169,6 +169,7 @@
     let info = '<<';
     if (meta.title) info += ` /Title (${pdfTextEscape(meta.title)})`;
     if (meta.author) info += ` /Author (${pdfTextEscape(meta.author)})`;
+    if (meta.subject) info += ` /Subject (${pdfTextEscape(meta.subject)})`;
     info += ` /Creator (${pdfTextEscape(meta.creator || 'Finally — Better exports for Figma')})`;
     info += ` /Producer (Finally — Better exports for Figma)`;
     info += ` /CreationDate (${pdfDate(now)}) /ModDate (${pdfDate(now)})`;

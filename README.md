@@ -29,9 +29,11 @@ animated conic-gradient borders on selected options and the export button, and a
 Google/Gemini-spectrum colour palette (`#4285F4 / #9b72cb / #d96570 / #3ec6c0`).
 Animations are disabled automatically via `@media (prefers-reduced-motion)`.
 
-The design source is `C:\Users\nwikt\Downloads\pressly-pdf-export-aurora-wide.html`
-(self-contained prototype, no dependencies). When making UI changes, match that
-prototype's tokens and component patterns.
+The Aurora UI design is defined in-repo by the `src/ui.html` token block and
+component styles (`--g1..g4` palette, `--accent #5b5bf0`, `--r 14px`, animated
+conic-gradient borders). Match those tokens and component patterns when making
+UI changes. (The original design came from a self-contained local prototype
+that is not tracked in this repo.)
 
 ## Architecture
 

@@ -125,25 +125,47 @@ body[data-theme="dark"] .brand-logo svg.brand-logo-dark { display: block; }
 .frame-dims { font-size: 11px; color: var(--faint); font-family: var(--mono); white-space: nowrap; }
 .empty-state { text-align: center; padding: 30px 16px; color: var(--faint); font-size: 12px; }
 
-/* ─── page order ─── */
-.order-card { margin-top: 0; flex: 0 1 230px; max-height: min(260px, 45vh); display: flex; flex-direction: column; }
-.order-card .card-b { min-height: 0; display: flex; flex-direction: column; }
-.order-list { display: flex; flex-direction: column; gap: 5px; min-height: 94px; flex: 1 1 auto; overflow-y: auto; padding: 3px 2px 3px 0; }
-.page-row { position: relative; display: flex; align-items: center; gap: 9px; padding: 8px 9px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); cursor: grab; user-select: none; transition: background .14s, border-color .14s, box-shadow .14s, opacity .14s, transform .14s; }
-.page-row:hover { border-color: var(--border-2); background: var(--surface-2); }
-.page-row:active { cursor: grabbing; }
-.page-row.dragging { opacity: .58; transform: scale(.985); box-shadow: 0 8px 22px rgba(37, 43, 74, .12); border-color: #d2d5e4; }
-.page-row.drop-before::before,
-.page-row.drop-after::after { content: ""; position: absolute; left: 10px; right: 10px; height: 3px; border-radius: 99px; background: linear-gradient(90deg,var(--g1),var(--g2),var(--g3)); box-shadow: 0 0 0 3px rgba(91,91,240,.12); pointer-events: none; }
-.page-row.drop-before::before { top: -5px; }
-.page-row.drop-after::after { bottom: -5px; }
+/* ─── page order (inline trigger) ─── */
+.order-card { margin-top: 0; flex: 0 0 auto; display: flex; flex-direction: column; }
+.order-card .card-b { display: flex; flex-direction: column; }
+.arrange-btn { width: 100%; display: flex; align-items: center; gap: 9px; padding: 9px 11px; border: 1px solid var(--border-2); border-radius: 10px; background: var(--surface-2); color: var(--fg); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background .14s, border-color .14s, box-shadow .14s; }
+.arrange-btn:hover { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px var(--accent-soft); }
+.arrange-btn:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.arrange-btn svg { width: 18px; height: 18px; flex: none; color: var(--accent); }
+.arrange-btn #btnArrangeLbl { flex: 1; text-align: left; }
+.arrange-chev { flex: none; color: var(--faint); display: grid; place-items: center; }
+.arrange-chev svg { width: 16px; height: 16px; }
+
+/* ─── arrange modal ─── */
+.modal-backdrop { position: absolute; inset: 0; background: rgba(28,30,46,.5); backdrop-filter: blur(5px); display: none; align-items: center; justify-content: center; z-index: 40; padding: 28px; }
+.modal-backdrop.visible { display: flex; }
+.modal { width: min(820px, 100%); max-height: min(580px, 88vh); background: var(--surface); border: 1px solid var(--border-2); border-radius: 16px; box-shadow: 0 22px 60px rgba(18,20,38,.32); display: flex; flex-direction: column; overflow: hidden; animation: rise .2s ease; }
+.modal-h { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.modal-h .ttl { font-size: 14px; font-weight: 650; color: var(--fg); flex: 1; }
+.modal-h .meta { font-size: 11.5px; font-weight: 600; color: var(--accent); font-family: var(--mono); }
+.modal-x { width: 30px; height: 30px; border: none; background: transparent; color: var(--faint); border-radius: 8px; cursor: pointer; font-size: 18px; display: grid; place-items: center; }
+.modal-x:hover { background: var(--surface-2); color: var(--fg); }
+.modal-b { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; }
+.modal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.modal-f { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--border); }
+.modal-hint { flex: 1; font-size: 11px; color: var(--faint); line-height: 1.35; }
+.modal .btn-primary { padding: 8px 18px; border: none; border-radius: 10px; background: var(--accent); color: #fff; font-size: 12.5px; font-weight: 650; cursor: pointer; }
+.modal .btn-primary:hover { filter: brightness(1.06); }
 body.reordering, body.reordering * { cursor: grabbing !important; }
-.page-grip { width: 14px; height: 18px; flex: none; color: var(--faint); display: grid; place-items: center; }
-.page-num { width: 23px; height: 23px; flex: none; display: grid; place-items: center; border-radius: 7px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 700; font-family: var(--mono); }
-.page-thumb { width: 28px; height: 28px; border-radius: 6px; flex: none; border: 1px solid var(--border-2); background: repeating-conic-gradient(#eef0f7 0% 25%, #f7f8fc 0% 50%) 0/12px 12px center/contain no-repeat; }
-.page-thumb.loaded { border-color: transparent; background-color: transparent; }
-.page-name { flex: 1; min-width: 0; font-size: 12px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.order-hint { font-size: 10.8px; color: var(--faint); line-height: 1.35; margin-top: 8px; }
+.page-card { position: relative; display: flex; flex-direction: column; gap: 7px; padding: 9px 9px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); cursor: grab; user-select: none; transition: background .14s, border-color .14s, box-shadow .14s, opacity .14s, transform .14s; }
+.page-card:hover { border-color: var(--border-2); background: var(--surface-2); }
+.page-card:active { cursor: grabbing; }
+.page-card:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.page-card.dragging { opacity: .55; transform: scale(.97); box-shadow: 0 10px 26px rgba(37,43,74,.16); border-color: #d2d5e4; }
+.page-card.drop-before::before,
+.page-card.drop-after::after { content: ""; position: absolute; left: 8px; right: 8px; height: 3px; border-radius: 99px; background: linear-gradient(90deg,var(--g1),var(--g2),var(--g3)); box-shadow: 0 0 0 3px rgba(91,91,240,.12); pointer-events: none; }
+.page-card.drop-before::before { top: -5px; }
+.page-card.drop-after::after { bottom: -5px; }
+.pc-num { position: absolute; top: 7px; left: 7px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 7px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 700; font-family: var(--mono); z-index: 1; }
+.pc-grip { position: absolute; top: 7px; right: 7px; width: 16px; height: 16px; color: var(--faint); display: grid; place-items: center; opacity: .55; }
+.pc-thumb { aspect-ratio: 4/3; border-radius: 8px; border: 1px solid var(--border-2); background: repeating-conic-gradient(#eef0f7 0% 25%, #f7f8fc 0% 50%) 0/14px 14px center/contain no-repeat; }
+.pc-thumb.loaded { border-color: transparent; }
+.pc-name { font-size: 11.5px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ── toggle (opt) cards ── */
 .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
@@ -184,6 +206,8 @@ body.reordering, body.reordering * { cursor: grabbing !important; }
 .pill:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
 .dpi-readout { font-size: 11px; color: var(--muted); font-family: var(--mono); background: var(--surface-2); border-radius: 8px; padding: 7px 10px; margin-top: 9px; }
 .dpi-readout b { color: var(--fg); }
+.dpi-big { font-size: 13px; font-weight: 600; color: var(--fg); letter-spacing: 0.2px; }
+.dpi-dim { color: var(--faint); }
 
 /* ── form rows ── */
 .row { display: flex; align-items: center; gap: 10px; padding: 7px 0; }
@@ -339,8 +363,11 @@ input[type=range] { accent-color: var(--accent); }
         <span class="meta" id="pageOrderCount"></span>
       </div>
       <div class="card-b">
-        <div class="order-list" id="pageOrderList"></div>
-        <div class="order-hint">Drag pages to set the order in the merged PDF.</div>
+        <button class="arrange-btn" id="btnArrangePages" type="button">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M16 9l3 3-3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/></svg>
+          <span id="btnArrangeLbl">Arrange pages</span>
+          <span class="arrange-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </button>
       </div>
     </div>
   </div>
@@ -364,7 +391,7 @@ input[type=range] { accent-color: var(--accent); }
           <input type="radio" class="sr-radio" name="mode" value="separate">
           <span class="tick"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12l4 4L19 7" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           <span class="oh"><span class="ic"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" stroke="currentColor" stroke-width="1.6"/></svg></span><b>Separate files</b></span>
-          <p>Each frame -> ZIP</p>
+          <p>Each frame → ZIP</p>
         </label>
       </div>
 
@@ -381,7 +408,7 @@ input[type=range] { accent-color: var(--accent); }
           <input type="radio" class="sr-radio" name="profile" value="cmyk">
           <span class="tick"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12l4 4L19 7" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           <span class="oh"><span class="ic"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9V5h12v4M6 18H4v-7h16v7h-2M8 14h8v6H8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><b>CMYK - Print</b></span>
-          <p>RGB->CMYK raster, for offset</p>
+          <p>RGB→CMYK raster, for offset</p>
         </label>
       </div>
 
@@ -486,6 +513,24 @@ input[type=range] { accent-color: var(--accent); }
 
 </div><!-- /app -->
 
+<!-- ARRANGE PAGES MODAL -->
+<div class="modal-backdrop" id="pageOrderModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="pageOrderModalTitle">
+  <div class="modal">
+    <div class="modal-h">
+      <span class="ttl" id="pageOrderModalTitle">Page order in PDF</span>
+      <span class="meta" id="pageOrderModalCount"></span>
+      <button class="modal-x" id="pageOrderModalClose" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-b">
+      <div class="modal-grid" id="pageOrderGrid" role="list"></div>
+    </div>
+    <div class="modal-f">
+      <span class="modal-hint" id="pageOrderModalHint">Drag pages to set the order in the merged PDF.</span>
+      <button class="btn-primary" id="pageOrderModalDone" type="button">Done</button>
+    </div>
+  </div>
+</div>
+
 <!-- PROGRESS OVERLAY -->
 <div class="overlay" id="overlay">
   <div class="spinner"></div>
@@ -521,17 +566,22 @@ const I18N = {
     scanError: 'Could not scan frames:',
     pageOrder: 'Page order',
     orderHint: 'Drag pages to set the order in the merged PDF.',
+    orderHintKb: 'Use arrow keys to reorder',
+    arrangePages: 'Arrange pages',
+    arrangeTitle: 'Page order in PDF',
+    arrangeDone: 'Done',
+    closeAria: 'Close',
     exportSettings: 'Export settings',
     mode: 'Mode',
     onePdf: 'One PDF',
     multiFile: 'Multi-page file',
     separateFiles: 'Separate files',
-    eachFrameZip: 'Each frame -> ZIP',
+    eachFrameZip: 'Each frame → ZIP',
     colorProfile: 'Color profile',
     rgbVector: 'sRGB - Vector',
     rgbDesc: 'Selectable text, embedded fonts',
     cmykPrint: 'CMYK - Print',
-    cmykDesc: 'RGB->CMYK raster, for offset',
+    cmykDesc: 'RGB→CMYK raster, for offset',
     rgbBanner: 'Vector - selectable text, DPI-independent. Ideal for email and screen.',
     cmykBanner: 'CMYK raster - text will not be selectable. Intended for offset print shops.',
     pdfSize: 'PDF file size',
@@ -565,13 +615,14 @@ const I18N = {
     doneDownload: 'Done - download file',
     cancel: 'Cancel',
     exportPdf: 'Export PDF',
-    resizeTitle: 'Resize window',
     progressExporting: 'Exporting...',
     fetching: 'Fetching from Figma...',
     processing: 'Processing...',
     packingZip: 'Packing ZIP...',
     convertingCmyk: 'CMYK conversion...',
     mergingPages: 'Merging pages...',
+    exportFrameCmyk: 'CMYK {i}/{n}',
+    exportFrameRgb: 'PDF {i}/{n}',
     noExport: 'No data to export.',
     noFramesExported: 'Could not export any frame:',
     exportError: 'Export error: ',
@@ -581,10 +632,10 @@ const I18N = {
     frameCount_other: '{n} frames',
     pagesCount_one: '1 page',
     pagesCount_other: '{n} pages',
-    exportSeparate_one: 'Export 1 file -> ZIP',
-    exportSeparate_other: 'Export {n} files -> ZIP',
-    exportMulti_one: 'Export 1 page -> PDF',
-    exportMulti_other: 'Export {n} pages -> PDF',
+    exportSeparate_one: 'Export 1 file → ZIP',
+    exportSeparate_other: 'Export {n} files → ZIP',
+    exportMulti_one: 'Export 1 page → PDF',
+    exportMulti_other: 'Export {n} pages → PDF',
     dpiNoSelection: 'select a frame to see output dimensions',
     dpiMore: '({name}; others proportional)',
     clickDownloadAgain: 'Click to download again',
@@ -595,25 +646,30 @@ const I18N = {
     langAria: 'Język',
     lightTheme: 'Jasny',
     darkTheme: 'Ciemny',
-    frames: 'Framy',
+    frames: 'Ramki',
     selectAll: 'Zaznacz wszystkie',
     deselectAll: 'Odznacz wszystkie',
-    loadingFrames: 'Ładowanie framów...',
-    noFrames: 'Brak framów na tej stronie',
-    scanError: 'Nie udało się przeskanować framów:',
+    loadingFrames: 'Ładowanie ramek...',
+    noFrames: 'Brak ramek na tej stronie',
+    scanError: 'Nie udało się przeskanować ramek:',
     pageOrder: 'Kolejność stron',
     orderHint: 'Przeciągnij stronę, aby ustawić kolejność w scalonym PDF-ie.',
+    orderHintKb: 'Użyj strzałek, aby zmienić kolejność',
+    arrangePages: 'Dostosuj układ stron',
+    arrangeTitle: 'Układ stron w PDF-ie',
+    arrangeDone: 'Gotowe',
+    closeAria: 'Zamknij',
     exportSettings: 'Ustawienia eksportu',
     mode: 'Tryb',
     onePdf: 'Jeden PDF',
     multiFile: 'Wielostronicowy plik',
     separateFiles: 'Osobne pliki',
-    eachFrameZip: 'Każdy frame -> ZIP',
+    eachFrameZip: 'Każda ramka → ZIP',
     colorProfile: 'Profil koloru',
     rgbVector: 'sRGB - Wektor',
     rgbDesc: 'Tekst zaznaczalny, fonty osadzone',
     cmykPrint: 'CMYK - Druk',
-    cmykDesc: 'Raster RGB->CMYK, do offsetu',
+    cmykDesc: 'Raster RGB → CMYK, do druku offsetowego',
     rgbBanner: 'Wektor - tekst zaznaczalny, niezależny od DPI. Idealny do maila i ekranu.',
     cmykBanner: 'CMYK raster - tekst nie będzie zaznaczalny. Przeznaczony do drukarni offsetowych.',
     pdfSize: 'Rozmiar pliku PDF',
@@ -647,27 +703,28 @@ const I18N = {
     doneDownload: 'Gotowe - pobierz plik',
     cancel: 'Anuluj',
     exportPdf: 'Eksportuj PDF',
-    resizeTitle: 'Zmień rozmiar okna',
     progressExporting: 'Eksportuję...',
     fetching: 'Pobieranie z Figmy...',
     processing: 'Przetwarzanie...',
     packingZip: 'Pakuję ZIP...',
     convertingCmyk: 'Konwersja CMYK...',
     mergingPages: 'Łączę strony...',
+    exportFrameCmyk: 'CMYK {i}/{n}',
+    exportFrameRgb: 'PDF {i}/{n}',
     noExport: 'Brak danych do eksportu.',
-    noFramesExported: 'Nie udało się wyeksportować żadnego frame\'u:',
+    noFramesExported: 'Nie udało się wyeksportować żadnej ramki:',
     exportError: 'Błąd eksportu: ',
-    partialExport: 'Część framów pominięto (błąd eksportu w Figmie):',
+    partialExport: 'Część ramek pominięto (błąd eksportu w Figmie):',
     pngError: 'Błąd PNG',
-    frameCount_one: '1 frame',
-    frameCount_other: '{n} framey',
+    frameCount_one: '1 ramka',
+    frameCount_other: '{n} ramek',
     pagesCount_one: '1 strona',
     pagesCount_other: '{n} stron',
-    exportSeparate_one: 'Eksportuj 1 plik -> ZIP',
-    exportSeparate_other: 'Eksportuj {n} pliki -> ZIP',
-    exportMulti_one: 'Eksportuj 1 stronę -> PDF',
-    exportMulti_other: 'Eksportuj {n} strony -> PDF',
-    dpiNoSelection: 'zaznacz frame, aby zobaczyć wymiary wyjścia',
+    exportSeparate_one: 'Eksportuj 1 plik → ZIP',
+    exportSeparate_other: 'Eksportuj {n} pliki → ZIP',
+    exportMulti_one: 'Eksportuj 1 stronę → PDF',
+    exportMulti_other: 'Eksportuj {n} strony → PDF',
+    dpiNoSelection: 'zaznacz ramkę, aby zobaczyć wymiary wyjścia',
     dpiMore: '({name}; pozostałe proporcjonalnie)',
     clickDownloadAgain: 'Kliknij, aby pobrać ponownie',
     off: 'wył.',
@@ -730,7 +787,11 @@ function applyLocale() {
   setText('#selectAll', t('selectAll'));
   setText('#deselectAll', t('deselectAll'));
   setText('#pageOrderCard .ttl', t('pageOrder'));
-  setText('.order-hint', t('orderHint'));
+  setText('#btnArrangeLbl', t('arrangePages'));
+  setText('#pageOrderModalTitle', t('arrangeTitle'));
+  setText('#pageOrderModalHint', t('orderHint'));
+  setText('#pageOrderModalDone', t('arrangeDone'));
+  $('pageOrderModalClose').setAttribute('aria-label', t('closeAria'));
   setText('.colstack > .card:first-child > .card-h .ttl', t('exportSettings'));
   setText('#modeLbl', t('mode'));
   setText('#modeMultiCard b', t('onePdf'));
@@ -1010,35 +1071,59 @@ function movePage(dragId, targetId, afterTarget) {
 }
 
 function clearDropTargets() {
-  document.querySelectorAll('.page-row.drop-before, .page-row.drop-after').forEach(el => {
+  document.querySelectorAll('.page-card.drop-before, .page-card.drop-after, .page-row.drop-before, .page-row.drop-after').forEach(el => {
     el.classList.remove('drop-before', 'drop-after');
   });
 }
 
 function renderPageOrder() {
   const card = $('pageOrderCard');
-  const list = $('pageOrderList');
   const selected = pageOrder.filter(isFrameChecked);
   const show = S.mode === 'multi' && selected.length > 1;
   card.classList.toggle('hidden', !show);
   $('pageOrderCount').textContent = show ? plural('pagesCount', selected.length) : '';
-  if (!show) { list.innerHTML = ''; return; }
+  if ($('pageOrderModal').classList.contains('visible')) renderPageOrderGrid();
+}
 
-  list.innerHTML = '';
+function renderPageOrderGrid() {
+  const grid = $('pageOrderGrid');
+  const selected = pageOrder.filter(isFrameChecked);
+  $('pageOrderModalCount').textContent = selected.length ? plural('pagesCount', selected.length) : '';
+  grid.innerHTML = '';
   selected.forEach((id, i) => {
     const f = frames.find(frame => frame.id === id);
     if (!f) return;
     const el = document.createElement('div');
-    el.className = 'page-row' + (draggingPageId === id ? ' dragging' : '');
+    el.className = 'page-card' + (draggingPageId === id ? ' dragging' : '');
     el.dataset.id = id;
     el.draggable = true;
-    el.innerHTML = `<span class="page-grip" aria-hidden="true"><svg width="14" height="18" viewBox="0 0 14 18" fill="none"><path d="M4 4h.01M10 4h.01M4 9h.01M10 9h.01M4 14h.01M10 14h.01" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="page-num">${i + 1}</span><span class="page-thumb" data-thumb="${id}" style="background-size:contain;background-position:center;background-repeat:no-repeat"></span><span class="page-name">${esc(f.name)}</span>`;
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', `${i + 1}. ${f.name} — ${t('orderHintKb')}`);
+    el.innerHTML = `<span class="pc-num">${i + 1}</span><span class="pc-grip" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M4 3h.01M10 3h.01M4 7h.01M10 7h.01M4 11h.01M10 11h.01" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="pc-thumb" data-thumb="${id}"></span><span class="pc-name">${esc(f.name)}</span>`;
     const thumbUrl = thumbUrls.get(id);
     if (thumbUrl) {
-      const thumb = el.querySelector('.page-thumb');
+      const thumb = el.querySelector('.pc-thumb');
       thumb.style.backgroundImage = `url(${thumbUrl})`;
+      thumb.style.backgroundSize = 'contain';
+      thumb.style.backgroundPosition = 'center';
+      thumb.style.backgroundRepeat = 'no-repeat';
       thumb.classList.add('loaded');
     }
+    el.addEventListener('keydown', e => {
+      if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) return;
+      e.preventDefault();
+      const order = pageOrder.filter(isFrameChecked);
+      const cur = order.indexOf(id);
+      if (cur === -1) return;
+      const down = e.key === 'ArrowDown' || e.key === 'ArrowRight';
+      const target = order[cur + (down ? 1 : -1)];
+      if (!target) return;
+      movePage(id, target, down);
+      renderPageOrderGrid();
+      const restored = grid.querySelector(`.page-card[data-id="${id}"]`);
+      if (restored) restored.focus();
+    });
     el.addEventListener('dragstart', e => {
       draggingPageId = id;
       e.dataTransfer.effectAllowed = 'move';
@@ -1061,16 +1146,31 @@ function renderPageOrder() {
       const r = el.getBoundingClientRect();
       movePage(draggingPageId, id, e.clientY > r.top + r.height / 2);
       clearDropTargets();
-      renderPageOrder();
+      renderPageOrderGrid();
     });
     el.addEventListener('dragend', () => {
       draggingPageId = null;
       document.body.classList.remove('reordering');
       clearDropTargets();
-      renderPageOrder();
+      renderPageOrderGrid();
     });
-    list.appendChild(el);
+    grid.appendChild(el);
   });
+}
+
+function openArrangeModal() {
+  renderPageOrderGrid();
+  const m = $('pageOrderModal');
+  m.classList.add('visible');
+  m.setAttribute('aria-hidden', 'false');
+  const first = $('pageOrderGrid').querySelector('.page-card');
+  if (first) setTimeout(() => first.focus(), 30);
+}
+
+function closeArrangeModal() {
+  const m = $('pageOrderModal');
+  m.classList.remove('visible');
+  m.setAttribute('aria-hidden', 'true');
 }
 
 // Show the real output resolution of the CMYK raster: DPI = 96 × scale (the
@@ -1178,6 +1278,11 @@ function applyTemplate(tpl, ctx) {
 
 // ─── Export entry point ───────────────────────────────────────────────────────
 $('btnCancel').addEventListener('click', () => parent.postMessage({ pluginMessage: { type: 'close' } }, '*'));
+$('btnArrangePages').addEventListener('click', openArrangeModal);
+$('pageOrderModalClose').addEventListener('click', closeArrangeModal);
+$('pageOrderModalDone').addEventListener('click', closeArrangeModal);
+$('pageOrderModal').addEventListener('click', e => { if (e.target === $('pageOrderModal')) closeArrangeModal(); });
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && $('pageOrderModal').classList.contains('visible')) closeArrangeModal(); });
 $('btnExport').addEventListener('click', () => {
   const ids = getSelectedIds();
   if (!ids.length) return;
@@ -1191,11 +1296,17 @@ $('btnExport').addEventListener('click', () => {
 
 // ─── Messages from plugin ─────────────────────────────────────────────────────
 let exportErrors = [];
+// Revoke any outstanding thumbnail blob URLs so page re-scans don't leak memory.
+function clearThumbs() {
+  thumbUrls.forEach(url => URL.revokeObjectURL(url));
+  thumbUrls.clear();
+}
 window.onmessage = async evt => {
   const msg = evt.data.pluginMessage;
   if (!msg) return;
   if (msg.type === 'init') {
     hasInit = true;
+    clearThumbs();
     frames = msg.frames;
     initialSelectedIds = new Set(msg.selectedFrameIds || []);
     renderFrames();
@@ -1203,6 +1314,7 @@ window.onmessage = async evt => {
   }
   if (msg.type === 'scanError') {
     hasInit = true;
+    clearThumbs();
     frames = [];
     pageOrder = [];
     $('frameList').innerHTML = `<div class="empty-state">${t('scanError')} ${esc(msg.message || '')}</div>`;
@@ -1259,7 +1371,7 @@ async function handleExportDone(data) {
     if (S.mode === 'separate') {
       const zip = new JSZip();
       for (let i = 0; i < data.length; i++) {
-        showProgress(`CMYK ${i+1}/${data.length}`, 70 + Math.round(i/data.length*25), data[i].name);
+        showProgress(t('exportFrameCmyk', { i: i + 1, n: data.length }), 70 + Math.round(i/data.length*25), data[i].name);
         const pdf = await buildCmykPdf([data[i]]);
         zip.file(fileName(i) + '.pdf', pdf);
       }
@@ -1280,7 +1392,7 @@ async function handleExportDone(data) {
     if (S.mode === 'separate') {
       const zip = new JSZip();
       for (let i = 0; i < data.length; i++) {
-        showProgress(`PDF ${i+1}/${data.length}`, 70 + Math.round(i/data.length*25), data[i].name);
+        showProgress(t('exportFrameRgb', { i: i + 1, n: data.length }), 70 + Math.round(i/data.length*25), data[i].name);
         const pdf = await buildSingleRgbPdf(new Uint8Array(data[i].bytes));
         zip.file(fileName(i) + '.pdf', pdf);
       }
@@ -1407,6 +1519,7 @@ function cmykOpts() {
     meta: {
       title: $('metaTitle').value.trim(),
       author: $('metaAuthor').value.trim(),
+      subject: $('metaSubject').value.trim(),
       creator: 'Finally — Better exports for Figma',
     },
   };

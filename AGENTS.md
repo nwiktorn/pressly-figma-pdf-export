@@ -181,8 +181,9 @@ All UI state is the `S` object in `src/ui.html`.
   collapsed state = `.card.col` (CSS hides `.card-b`).
 - **CSS tokens**: `--g1..g4` Google/Gemini spectrum, `--accent #5b5bf0`, `--r 14px`,
   `--spin 5.5s`. `@property --angle` is CSS Houdini — works in Chromium (Figma Desktop).
-- **Prototype**: `C:\Users\nwikt\Downloads\pressly-pdf-export-aurora-wide.html`
-  (self-contained, no deps). Match its tokens when making UI changes.
+- **Prototype**: a self-contained local HTML prototype (not tracked in this
+  repo). Its tokens/patterns now live in the `src/ui.html` style block — match
+  those when making UI changes.
 - **`prefers-reduced-motion`**: all conic animations disabled automatically.
 
 ---

@@ -61,11 +61,12 @@ await test('assembleCmykPdf: parseable, correct page count & size', async () => 
 
 await test('assembleCmykPdf: metadata written to Info (CMYK path no longer drops it)', async () => {
   const bytes = PDFCore.assembleCmykPdf([makeCmykPage(40, 40, 120, 120)], {
-    meta: { title: 'Hello Print', author: 'Jan Kowalski' },
+    meta: { title: 'Hello Print', author: 'Jan Kowalski', subject: 'Plakat A3' },
   });
   const doc = await PDFDocument.load(bytes);
   assert.equal(doc.getTitle(), 'Hello Print');
   assert.equal(doc.getAuthor(), 'Jan Kowalski');
+  assert.equal(doc.getSubject(), 'Plakat A3');
 });
 
 await test('assembleCmykPdf: bleed expands MediaBox and adds BleedBox/TrimBox', async () => {
