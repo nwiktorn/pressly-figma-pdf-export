@@ -1154,23 +1154,29 @@ body[data-theme="dark"] .brand-logo svg.brand-logo-dark { display: block; }
 .arrange-chev { flex: none; color: var(--faint); display: grid; place-items: center; }
 .arrange-chev svg { width: 16px; height: 16px; }
 
-/* ─── arrange modal ─── */
-.modal-backdrop { position: absolute; inset: 0; background: rgba(28,30,46,.5); backdrop-filter: blur(5px); display: none; align-items: center; justify-content: center; z-index: 40; padding: 28px; }
-.modal-backdrop.visible { display: flex; }
-.modal { width: min(820px, 100%); max-height: min(580px, 88vh); background: var(--surface); border: 1px solid var(--border-2); border-radius: 16px; box-shadow: 0 22px 60px rgba(18,20,38,.32); display: flex; flex-direction: column; overflow: hidden; animation: rise .2s ease; }
-.modal-h { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
-.modal-h .ttl { font-size: 14px; font-weight: 650; color: var(--fg); flex: 1; }
-.modal-h .meta { font-size: 11.5px; font-weight: 600; color: var(--accent); font-family: var(--mono); }
-.modal-x { width: 30px; height: 30px; border: none; background: transparent; color: var(--faint); border-radius: 8px; cursor: pointer; font-size: 18px; display: grid; place-items: center; }
-.modal-x:hover { background: var(--surface-2); color: var(--fg); }
-.modal-b { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; }
-.modal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
-.modal-f { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--border); }
-.modal-hint { flex: 1; font-size: 11px; color: var(--faint); line-height: 1.35; }
-.modal .btn-primary { padding: 8px 18px; border: none; border-radius: 10px; background: var(--accent); color: #fff; font-size: 12.5px; font-weight: 650; cursor: pointer; }
-.modal .btn-primary:hover { filter: brightness(1.06); }
+/* ─── arrange mode (full-window page-order view) ─── */
+/* Shown only while the plugin window has been temporarily enlarged via
+   figma.ui.resize (see openArrangeModal/closeArrangeModal below), so it can
+   safely fill the entire viewport instead of competing for space with the
+   compact main layout. */
+.arrange-view { position: fixed; inset: 0; z-index: 40; background: var(--surface);
+  display: none; flex-direction: column; }
+.arrange-view.visible { display: flex; animation: arrangeFade .18s ease; }
+@keyframes arrangeFade { from { opacity: 0; } to { opacity: 1; } }
+.arrange-h { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--border); flex: none; }
+.arrange-h .ttl { font-size: 15px; font-weight: 650; color: var(--fg); flex: 1; }
+.arrange-h .meta { font-size: 12px; font-weight: 600; color: var(--accent); font-family: var(--mono); }
+.arrange-x { width: 32px; height: 32px; border: none; background: transparent; color: var(--faint); border-radius: 8px; cursor: pointer; font-size: 19px; display: grid; place-items: center; }
+.arrange-x:hover { background: var(--surface-2); color: var(--fg); }
+.arrange-x:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.arrange-b { flex: 1; min-height: 0; overflow-y: auto; padding: 20px; }
+.arrange-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; max-width: 1180px; margin: 0 auto; }
+.arrange-f { display: flex; align-items: center; gap: 12px; padding: 13px 20px; border-top: 1px solid var(--border); flex: none; }
+.arrange-hint { flex: 1; font-size: 11.5px; color: var(--faint); line-height: 1.35; }
+.arrange-view .btn-primary { padding: 9px 22px; border: none; border-radius: 10px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 650; cursor: pointer; }
+.arrange-view .btn-primary:hover { filter: brightness(1.06); }
 body.reordering, body.reordering * { cursor: grabbing !important; }
-.page-card { position: relative; display: flex; flex-direction: column; gap: 7px; padding: 9px 9px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); cursor: grab; user-select: none; transition: background .14s, border-color .14s, box-shadow .14s, opacity .14s, transform .14s; }
+.page-card { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 11px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); cursor: grab; user-select: none; transition: background .14s, border-color .14s, box-shadow .14s, opacity .14s, transform .14s; }
 .page-card:hover { border-color: var(--border-2); background: var(--surface-2); }
 .page-card:active { cursor: grabbing; }
 .page-card:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
@@ -1179,11 +1185,11 @@ body.reordering, body.reordering * { cursor: grabbing !important; }
 .page-card.drop-after::after { content: ""; position: absolute; left: 8px; right: 8px; height: 3px; border-radius: 99px; background: linear-gradient(90deg,var(--g1),var(--g2),var(--g3)); box-shadow: 0 0 0 3px rgba(91,91,240,.12); pointer-events: none; }
 .page-card.drop-before::before { top: -5px; }
 .page-card.drop-after::after { bottom: -5px; }
-.pc-num { position: absolute; top: 7px; left: 7px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 7px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 700; font-family: var(--mono); z-index: 1; }
-.pc-grip { position: absolute; top: 7px; right: 7px; width: 16px; height: 16px; color: var(--faint); display: grid; place-items: center; opacity: .55; }
+.pc-num { position: absolute; top: 8px; left: 8px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; background: var(--accent-soft); color: var(--accent); font-size: 11.5px; font-weight: 700; font-family: var(--mono); z-index: 1; }
+.pc-grip { position: absolute; top: 8px; right: 8px; width: 16px; height: 16px; color: var(--faint); display: grid; place-items: center; opacity: .55; }
 .pc-thumb { aspect-ratio: 4/3; border-radius: 8px; border: 1px solid var(--border-2); background: repeating-conic-gradient(#eef0f7 0% 25%, #f7f8fc 0% 50%) 0/14px 14px center/contain no-repeat; }
 .pc-thumb.loaded { border-color: transparent; }
-.pc-name { font-size: 11.5px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-name { font-size: 12px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ── toggle (opt) cards ── */
 .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
@@ -1531,21 +1537,21 @@ input[type=range] { accent-color: var(--accent); }
 
 </div><!-- /app -->
 
-<!-- ARRANGE PAGES MODAL -->
-<div class="modal-backdrop" id="pageOrderModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="pageOrderModalTitle">
-  <div class="modal">
-    <div class="modal-h">
-      <span class="ttl" id="pageOrderModalTitle">Page order in PDF</span>
-      <span class="meta" id="pageOrderModalCount"></span>
-      <button class="modal-x" id="pageOrderModalClose" aria-label="Close">&times;</button>
-    </div>
-    <div class="modal-b">
-      <div class="modal-grid" id="pageOrderGrid" role="list"></div>
-    </div>
-    <div class="modal-f">
-      <span class="modal-hint" id="pageOrderModalHint">Drag pages to set the order in the merged PDF.</span>
-      <button class="btn-primary" id="pageOrderModalDone" type="button">Done</button>
-    </div>
+<!-- ARRANGE MODE: full-window page-order view. Only shown while the plugin
+     window has been temporarily enlarged (see openArrangeModal in the script
+     below), so it can safely use the whole viewport. -->
+<div class="arrange-view" id="pageOrderModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="pageOrderModalTitle">
+  <div class="arrange-h">
+    <span class="ttl" id="pageOrderModalTitle">Page order in PDF</span>
+    <span class="meta" id="pageOrderModalCount"></span>
+    <button class="arrange-x" id="pageOrderModalClose" aria-label="Close">&times;</button>
+  </div>
+  <div class="arrange-b">
+    <div class="arrange-grid" id="pageOrderGrid" role="list"></div>
+  </div>
+  <div class="arrange-f">
+    <span class="arrange-hint" id="pageOrderModalHint">Drag pages to set the order in the merged PDF.</span>
+    <button class="btn-primary" id="pageOrderModalDone" type="button">Done</button>
   </div>
 </div>
 
@@ -1583,7 +1589,7 @@ const I18N = {
     noFrames: 'No frames on this page',
     scanError: 'Could not scan frames:',
     pageOrder: 'Page order',
-    orderHint: 'Drag pages to set the order in the merged PDF.',
+    orderHint: 'Drag pages, or focus a page and use the arrow keys, to set the order in the merged PDF.',
     orderHintKb: 'Use arrow keys to reorder',
     arrangePages: 'Arrange pages',
     arrangeTitle: 'Page order in PDF',
@@ -1671,7 +1677,7 @@ const I18N = {
     noFrames: 'Brak ramek na tej stronie',
     scanError: 'Nie udało się przeskanować ramek:',
     pageOrder: 'Kolejność stron',
-    orderHint: 'Przeciągnij stronę, aby ustawić kolejność w scalonym PDF-ie.',
+    orderHint: 'Przeciągnij stronę albo zaznacz ją i użyj strzałek, aby ustawić kolejność w scalonym PDF-ie.',
     orderHintKb: 'Użyj strzałek, aby zmienić kolejność',
     arrangePages: 'Dostosuj układ stron',
     arrangeTitle: 'Układ stron w PDF-ie',
@@ -2089,7 +2095,7 @@ function movePage(dragId, targetId, afterTarget) {
 }
 
 function clearDropTargets() {
-  document.querySelectorAll('.page-card.drop-before, .page-card.drop-after, .page-row.drop-before, .page-row.drop-after').forEach(el => {
+  document.querySelectorAll('.page-card.drop-before, .page-card.drop-after').forEach(el => {
     el.classList.remove('drop-before', 'drop-after');
   });
 }
@@ -2177,6 +2183,10 @@ function renderPageOrderGrid() {
 }
 
 function openArrangeModal() {
+  // Grow the plugin window first so Arrange Mode has real room to work with;
+  // the view itself renders immediately rather than waiting on a resize ack
+  // (figma.ui.resize takes effect essentially instantly from the UI's side).
+  parent.postMessage({ pluginMessage: { type: 'setWindowSize', mode: 'arrange' } }, '*');
   renderPageOrderGrid();
   const m = $('pageOrderModal');
   m.classList.add('visible');
@@ -2187,8 +2197,10 @@ function openArrangeModal() {
 
 function closeArrangeModal() {
   const m = $('pageOrderModal');
+  if (!m.classList.contains('visible')) return;
   m.classList.remove('visible');
   m.setAttribute('aria-hidden', 'true');
+  parent.postMessage({ pluginMessage: { type: 'setWindowSize', mode: 'normal' } }, '*');
 }
 
 // Show the real output resolution of the CMYK raster: DPI = 96 × scale (the
@@ -2299,7 +2311,6 @@ $('btnCancel').addEventListener('click', () => parent.postMessage({ pluginMessag
 $('btnArrangePages').addEventListener('click', openArrangeModal);
 $('pageOrderModalClose').addEventListener('click', closeArrangeModal);
 $('pageOrderModalDone').addEventListener('click', closeArrangeModal);
-$('pageOrderModal').addEventListener('click', e => { if (e.target === $('pageOrderModal')) closeArrangeModal(); });
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && $('pageOrderModal').classList.contains('visible')) closeArrangeModal(); });
 $('btnExport').addEventListener('click', () => {
   const ids = getSelectedIds();

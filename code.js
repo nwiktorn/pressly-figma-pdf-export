@@ -3,9 +3,16 @@ const WALKABLE = ['SECTION', 'GROUP'];
 const SETTINGS_KEY = 'finally-better-exports-settings';
 const THUMB_WIDTH = 64; // px wide preview per frame
 
+// Two window sizes: the compact default, and a temporarily larger one used
+// only while the user is in "Arrange Mode" (visual page-order grid), which
+// needs real screen space for many-page files. Figma clamps figma.ui.resize
+// to a max of 1500x1000, so 1280x840 leaves a safe margin on most screens.
+const NORMAL_SIZE = { width: 900, height: 660 };
+const ARRANGE_SIZE = { width: 1280, height: 840 };
+
 let cachedSettings = null;
 
-figma.showUI(__html__, { width: 900, height: 660, title: 'Finally — Better exports for Figma' });
+figma.showUI(__html__, { width: NORMAL_SIZE.width, height: NORMAL_SIZE.height, title: 'Finally — Better exports for Figma' });
 
 function frameInfo(node, sectionName = '') {
   return {
@@ -94,7 +101,18 @@ figma.ui.onmessage = async (msg) => {
     return;
   }
 
+  if (msg.type === 'setWindowSize') {
+    // Driven by Arrange Mode: grow the window for the visual page-order
+    // grid, then shrink it back to the compact default when done.
+    const size = msg.mode === 'arrange' ? ARRANGE_SIZE : NORMAL_SIZE;
+    figma.ui.resize(size.width, size.height);
+    return;
+  }
+
   if (msg.type === 'export') {
+    // Safety net: if Arrange Mode's window was somehow left enlarged,
+    // shrink back to the compact default before the progress overlay shows.
+    figma.ui.resize(NORMAL_SIZE.width, NORMAL_SIZE.height);
     const { frameIds, format, scale } = msg;
     const results = [];
 
