@@ -60,6 +60,7 @@ html, body { height: 100%; font-family: var(--font); font-size: 13px; color: var
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .opt.on::before, .cta::before, .spinner { animation: none !important; }
+  .results-card.visible, .arrange-view.visible { animation: none !important; }
 }
 
 /* ── app shell ── */
@@ -457,8 +458,8 @@ input[type=range] { accent-color: var(--accent); }
         <div class="row"><span class="lbl" id="compressionLbl">Image compression</span><select class="form-input short" id="compression" aria-label="Image compression"><option value="flate">Flate</option><option value="jpeg">JPEG</option></select></div>
         <div class="row hidden" id="jpegQualityRow"><span class="lbl" id="jpegQualityLbl">JPEG quality</span><input type="range" id="jpegQuality" min="50" max="98" value="85" aria-label="JPEG quality"><span class="form-unit" id="jpegQualityVal">85</span></div>
         <div class="divider"></div>
-        <div class="row"><span class="lbl" id="inkLimitLbl">Ink limit</span><input type="number" class="form-input short" id="inkLimit" value="320" min="240" max="400" step="10" aria-label="Ink limit"><span class="form-unit">%</span></div>
-        <label class="check"><input type="checkbox" id="pdfxCheck"><span class="lbl">PDF/X-1a (OutputIntent FOGRA39)</span><span class="badge" id="pdfxBadge">off</span></label>
+        <div class="row"><span class="lbl" id="inkLimitLbl">Ink limit</span><input type="number" class="form-input short" id="inkLimit" value="320" min="0" max="400" step="10" aria-label="Ink limit"><span class="form-unit">%</span></div>
+        <label class="check"><input type="checkbox" id="pdfxCheck"><span class="lbl" id="pdfxLbl">PDF/X-1a (OutputIntent FOGRA39)</span><span class="badge" id="pdfxBadge">off</span></label>
       </div>
     </div>
   </div>
@@ -470,12 +471,12 @@ input[type=range] { accent-color: var(--accent); }
       <span class="chev" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
     </button>
     <div class="card-b" id="printBody">
-      <label class="check"><input type="checkbox" id="bleedCheck"><span class="lbl">Bleed</span><span class="badge" id="bleedBadge">off</span></label>
+      <label class="check"><input type="checkbox" id="bleedCheck"><span class="lbl" id="bleedLbl">Bleed</span><span class="badge" id="bleedBadge">off</span></label>
       <div class="row hidden" id="bleedRow" style="padding-left:26px"><span class="lbl">Margin</span><input type="number" class="form-input short" id="bleedMm" value="3" min="0" max="25" step="0.5" aria-label="Bleed margin"><span class="form-unit">mm</span></div>
       <div class="divider"></div>
-      <label class="check"><input type="checkbox" id="cropCheck"><span class="lbl">Crop marks</span><span class="badge">crop marks</span></label>
+      <label class="check"><input type="checkbox" id="cropCheck"><span class="lbl" id="cropLbl">Crop marks</span><span class="badge" id="cropBadge">crop marks</span></label>
       <div class="divider"></div>
-      <label class="check"><input type="checkbox" id="whiteBgCheck" checked><span class="lbl">White background under artwork</span><span class="badge">CMYK</span></label>
+      <label class="check"><input type="checkbox" id="whiteBgCheck" checked><span class="lbl" id="whiteBgLbl">White background under artwork</span><span class="badge" id="cmykBadge">CMYK</span></label>
       <div class="divider"></div>
       <div class="eyebrow" id="previewLbl" style="margin-bottom:8px">Preview</div>
       <div class="bp-stage" id="bpStage">
@@ -496,9 +497,9 @@ input[type=range] { accent-color: var(--accent); }
       <span class="chev" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
     </button>
     <div class="card-b" id="metaBody">
-      <div class="row"><span class="lbl" style="flex:none;width:54px">Title</span><input class="form-input" id="metaTitle" placeholder="e.g. Lucja Nowak CV" aria-label="PDF title"></div>
-      <div class="row"><span class="lbl" style="flex:none;width:54px">Author</span><input class="form-input" id="metaAuthor" placeholder="e.g. Lucja Nowak" aria-label="PDF author"></div>
-      <div class="row"><span class="lbl" style="flex:none;width:54px">Subject</span><input class="form-input" id="metaSubject" placeholder="e.g. Curriculum Vitae" aria-label="PDF subject"></div>
+      <div class="row"><span class="lbl" id="metaTitleLbl" style="flex:none;width:54px">Title</span><input class="form-input" id="metaTitle" placeholder="e.g. Lucja Nowak CV" aria-label="PDF title"></div>
+      <div class="row"><span class="lbl" id="metaAuthorLbl" style="flex:none;width:54px">Author</span><input class="form-input" id="metaAuthor" placeholder="e.g. Lucja Nowak" aria-label="PDF author"></div>
+      <div class="row"><span class="lbl" id="metaSubjectLbl" style="flex:none;width:54px">Subject</span><input class="form-input" id="metaSubject" placeholder="e.g. Curriculum Vitae" aria-label="PDF subject"></div>
     </div>
   </div>
 
@@ -618,7 +619,10 @@ const I18N = {
     bleed: 'Bleed',
     margin: 'Margin',
     cropMarks: 'Crop marks',
+    cropMarksBadge: 'crop marks',
     whiteBg: 'White background under artwork',
+    cmykBadge: 'CMYK',
+    pdfxLabel: 'PDF/X-1a (OutputIntent FOGRA39)',
     metadata: 'PDF metadata',
     title: 'Title',
     author: 'Author',
@@ -709,7 +713,10 @@ const I18N = {
     bleed: 'Rozpad (bleed)',
     margin: 'Margines',
     cropMarks: 'Znaczniki cięcia',
+    cropMarksBadge: 'znaczniki cięcia',
     whiteBg: 'Białe tło pod treścią',
+    cmykBadge: 'CMYK',
+    pdfxLabel: 'PDF/X-1a (OutputIntent FOGRA39)',
     metadata: 'Metadane PDF',
     title: 'Tytuł',
     author: 'Autor',
@@ -797,7 +804,9 @@ function getPako() {
 function applyTheme() {
   document.body.dataset.theme = S.theme;
   document.querySelectorAll('[data-theme-option]').forEach(btn => {
-    btn.classList.toggle('on', btn.dataset.themeOption === S.theme);
+    const on = btn.dataset.themeOption === S.theme;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', String(on));
   });
 }
 
@@ -845,16 +854,19 @@ function applyLocale() {
   setText('#inkLimitLbl', t('inkLimit'));
   $('inkLimit').setAttribute('aria-label', t('inkLimit'));
   setText('#printHeader .ttl', t('printOptions'));
-  setText('#printBody .check:nth-of-type(1) .lbl', t('bleed'));
+  setText('#bleedLbl', t('bleed'));
   setText('#bleedRow .lbl', t('margin'));
   $('bleedMm').setAttribute('aria-label', t('margin'));
-  setText('#printBody .check:nth-of-type(2) .lbl', t('cropMarks'));
-  setText('#printBody .check:nth-of-type(3) .lbl', t('whiteBg'));
+  setText('#cropLbl', t('cropMarks'));
+  setText('#cropBadge', t('cropMarksBadge'));
+  setText('#whiteBgLbl', t('whiteBg'));
+  setText('#cmykBadge', t('cmykBadge'));
+  setText('#pdfxLbl', t('pdfxLabel'));
   setText('#previewLbl', t('preview'));
   setText('#metaHeader .ttl', t('metadata'));
-  setText('#metaBody .row:nth-child(1) .lbl', t('title'));
-  setText('#metaBody .row:nth-child(2) .lbl', t('author'));
-  setText('#metaBody .row:nth-child(3) .lbl', t('subject'));
+  setText('#metaTitleLbl', t('title'));
+  setText('#metaAuthorLbl', t('author'));
+  setText('#metaSubjectLbl', t('subject'));
   $('metaTitle').placeholder = t('titlePlaceholder');
   $('metaAuthor').placeholder = t('authorPlaceholder');
   $('metaSubject').placeholder = t('subjectPlaceholder');
@@ -870,7 +882,9 @@ function applyLocale() {
   setText('#btnCancel', t('cancel'));
   $('progTitle').textContent = t('progressExporting');
   document.querySelectorAll('[data-lang-option]').forEach(btn => {
-    btn.classList.toggle('on', btn.dataset.langOption === S.lang);
+    const on = btn.dataset.langOption === S.lang;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', String(on));
   });
   updateBadges();
   if (!frames.length) $('frameList').innerHTML = `<div class="empty-state">${hasInit ? t('noFrames') : t('loadingFrames')}</div>`;
@@ -963,6 +977,28 @@ function syncQualityControls() {
 }
 syncQualityControls();
 
+// ─── Radiogroup keyboard navigation (WAI-ARIA arrow-key pattern) ──────────────
+// Native radios handle arrows in browsers, but the plugin's radios are
+// visually-hidden (sr-radio) inside clickable <label class="opt"> cards, so the
+// keyboard surface is fragile. Explicitly move selection on Arrow keys.
+['modeSeg', 'profSeg'].forEach(id => {
+  const group = $(id);
+  if (!group) return;
+  group.addEventListener('keydown', e => {
+    const radios = [...group.querySelectorAll('input[name]')];
+    if (!radios.length) return;
+    const cur = radios.findIndex(r => r.checked);
+    let next = cur;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (cur + 1) % radios.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (cur - 1 + radios.length) % radios.length;
+    else return;
+    e.preventDefault();
+    radios[next].checked = true;
+    radios[next].dispatchEvent(new Event('change', { bubbles: true }));
+    radios[next].focus();
+  });
+});
+
 // ─── Collapsible cards ────────────────────────────────────────────────────────
 ['printHeader', 'metaHeader'].forEach(hId => {
   $(hId).addEventListener('click', function() {
@@ -992,7 +1028,7 @@ $('cropCheck').addEventListener('change', e => { S.cropMarks = e.target.checked;
 $('whiteBgCheck').addEventListener('change', e => { S.whiteBg = e.target.checked; });
 $('inkLimit').addEventListener('input', e => {
   const v = parseInt(e.target.value, 10);
-  S.inkLimit = isNaN(v) ? 320 : Math.min(400, Math.max(240, v));
+  S.inkLimit = isNaN(v) ? 320 : Math.min(400, Math.max(0, v));
 });
 $('pdfxCheck').addEventListener('change', e => {
   S.pdfx = e.target.checked;
@@ -1005,7 +1041,10 @@ $('selectAll').addEventListener('click', () => {
     el.querySelector('input').checked = true;
     el.classList.add('checked');
   });
-  pageOrder = frames.map(f => f.id);
+  // Build pageOrder from the visible (checked-first sorted) DOM order, not from
+  // `frames` (document order), so getSelectedIds() returns pages in the order
+  // the user actually sees in the picker.
+  pageOrder = [...document.querySelectorAll('.frow')].map(el => el.dataset.id);
   updateBtn();
 });
 $('deselectAll').addEventListener('click', () => {
@@ -1038,7 +1077,7 @@ function renderFrames() {
     el.className = 'frow' + (selected ? ' checked' : '');
     el.dataset.id = f.id;
     const section = f.sectionName ? `<span class="frame-section">${esc(f.sectionName)}</span>` : '';
-    el.innerHTML = `<input type="checkbox" ${selected ? 'checked' : ''}><span class="frame-thumb" data-thumb="${f.id}" style="background-size:contain;background-position:center;background-repeat:no-repeat"></span><span class="frame-copy"><span class="frame-name">${esc(f.name)}</span>${section}</span><span class="frame-dims">${f.width}×${f.height}px</span>`;
+    el.innerHTML = `<input type="checkbox" ${selected ? 'checked' : ''}><span class="frame-thumb" data-thumb="${attrEsc(f.id)}" style="background-size:contain;background-position:center;background-repeat:no-repeat"></span><span class="frame-copy"><span class="frame-name">${esc(f.name)}</span>${section}</span><span class="frame-dims">${f.width}×${f.height}px</span>`;
     const thumbUrl = thumbUrls.get(f.id);
     if (thumbUrl) {
       const thumb = el.querySelector('.frame-thumb');
@@ -1131,7 +1170,7 @@ function renderPageOrderGrid() {
     el.tabIndex = 0;
     el.setAttribute('role', 'button');
     el.setAttribute('aria-label', `${i + 1}. ${f.name} — ${t('orderHintKb')}`);
-    el.innerHTML = `<span class="pc-num">${i + 1}</span><span class="pc-grip" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M4 3h.01M10 3h.01M4 7h.01M10 7h.01M4 11h.01M10 11h.01" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="pc-thumb" data-thumb="${id}"></span><span class="pc-name">${esc(f.name)}</span>`;
+    el.innerHTML = `<span class="pc-num">${i + 1}</span><span class="pc-grip" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M4 3h.01M10 3h.01M4 7h.01M10 7h.01M4 11h.01M10 11h.01" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="pc-thumb" data-thumb="${attrEsc(id)}"></span><span class="pc-name">${esc(f.name)}</span>`;
     const thumbUrl = thumbUrls.get(id);
     if (thumbUrl) {
       const thumb = el.querySelector('.pc-thumb');
@@ -1152,7 +1191,7 @@ function renderPageOrderGrid() {
       if (!target) return;
       movePage(id, target, down);
       renderPageOrderGrid();
-      const restored = grid.querySelector(`.page-card[data-id="${id}"]`);
+      const restored = grid.querySelector(`.page-card${selAttr('data-id', id)}`);
       if (restored) restored.focus();
     });
     el.addEventListener('dragstart', e => {
@@ -1317,6 +1356,11 @@ function updateBleedPreview() {
 }
 
 function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+// Escape for use inside an HTML attribute value: also neutralise quotes so a
+// stray " or ' in user data cannot break out of the attribute.
+function attrEsc(s) { return esc(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+// Build a CSS attribute selector `[data-x="..."]` safe against quotes/special chars.
+function selAttr(name, v) { return `[${name}="${String(v).replace(/["\\]/g, c => '\\' + c)}"]`; }
 
 // ─── Settings persistence (figma.clientStorage) ───────────────────────────────
 function collectSettings() {
@@ -1402,6 +1446,17 @@ $('btnArrangePages').addEventListener('click', openArrangeModal);
 $('pageOrderModalClose').addEventListener('click', closeArrangeModal);
 $('pageOrderModalDone').addEventListener('click', closeArrangeModal);
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && $('pageOrderModal').classList.contains('visible')) closeArrangeModal(); });
+// Focus trap: keep Tab focus inside the arrange modal while it's visible.
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const m = $('pageOrderModal');
+  if (!m.classList.contains('visible')) return;
+  const focusable = [...m.querySelectorAll('.page-card[tabindex="0"], button, [tabindex]:not([tabindex="-1"])')];
+  if (!focusable.length) return;
+  const first = focusable[0], last = focusable[focusable.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
 $('btnExport').addEventListener('click', () => {
   const ids = getSelectedIds();
   if (!ids.length) return;
@@ -1424,12 +1479,19 @@ window.onmessage = async evt => {
   const msg = evt.data.pluginMessage;
   if (!msg) return;
   if (msg.type === 'init') {
-    hasInit = true;
-    clearThumbs();
-    frames = msg.frames;
-    initialSelectedIds = new Set(msg.selectedFrameIds || []);
-    renderFrames();
-    if (msg.settings) applySettings(msg.settings);
+    try {
+      hasInit = true;
+      clearThumbs();
+      frames = msg.frames;
+      initialSelectedIds = new Set(msg.selectedFrameIds || []);
+      renderFrames();
+      if (msg.settings) applySettings(msg.settings);
+    } catch (err) {
+      // renderFrames/applySettings can throw on malformed state; surface it
+      // instead of silently rejecting the async onmessage and bricking the UI.
+      $('frameList').innerHTML = `<div class="empty-state">${t('scanError')} ${esc(String(err && err.message || err))}</div>`;
+      $('frameCount').textContent = '';
+    }
   }
   if (msg.type === 'scanError') {
     hasInit = true;
@@ -1443,7 +1505,7 @@ window.onmessage = async evt => {
   if (msg.type === 'thumb') {
     const url = URL.createObjectURL(new Blob([new Uint8Array(msg.bytes)], { type: 'image/png' }));
     thumbUrls.set(msg.id, url);
-    document.querySelectorAll(`[data-thumb="${msg.id}"]`).forEach(holder => {
+    document.querySelectorAll(selAttr('data-thumb', msg.id)).forEach(holder => {
       holder.style.backgroundImage = `url(${url})`;
       holder.classList.add('loaded');
     });

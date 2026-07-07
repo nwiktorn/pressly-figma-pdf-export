@@ -135,10 +135,12 @@ All UI state is the `S` object in `src/ui.html`.
 
 ### CMYK colour & files
 - **Ink limit / GCR** (`rgbaToCmyk(rgba,w,h,inkLimit)`): caps total ink coverage
-  (default 320%) by pulling overshoot out of CMY into K. Naive, not colorimetric.
+  (default 320%, range 0..400%) by pulling overshoot out of CMY into K. Naive,
+  not colorimetric.
 - **PDF/X-1a**: when enabled, embeds the FOGRA39 OutputIntent and writes the
-  `GTS_PDFXVersion` keys. Conformance is only claimed when an ICC is actually
-  embedded. ICC is embedded **only** when PDF/X is on (keeps plain CMYK small).
+  `GTS_PDFXVersion`/`GTS_PDFXConformance` keys (both `PDF/X-1a:2001`, matching
+  ISO 15930-1). Conformance is only claimed when an ICC is actually embedded.
+  ICC is embedded **only** when PDF/X is on (keeps plain CMYK small).
 - **Compression**: `flate` (lossless) or `jpeg` (`DCTDecode`) + quality slider.
 
 ### RGB size optimization and CMYK resolution clarity
@@ -171,6 +173,8 @@ All UI state is the `S` object in `src/ui.html`.
   `Jeden PDF` mode, a left-column `Kolejność stron` panel appears under the
   frame list. It mirrors selected frames, uses drag-and-drop insertion indicators
   and mutates `pageOrder` on drop; `getSelectedIds()` exports using that order.
+  "Select all" builds `pageOrder` from the visible (checked-first sorted) DOM
+  order, not from `frames` document order, so exports follow what the user sees.
   The left column is a split sticky panel: the frame picker and page-order list
   scroll independently so page ordering stays visible in large files.
 - **Settings persistence** via `clientStorage` (`collectSettings`/`applySettings`;
@@ -182,6 +186,13 @@ All UI state is the `S` object in `src/ui.html`.
   keep both `en` and `pl` entries in sync.
 - **Filename templates**: `{name} {index} {date} {time} {w} {h}`; auto per-file
   index in ZIP mode (`applyTemplate`).
+- **Accessibility**: collapsible card headers are `<button aria-expanded
+  aria-controls>`; segmented `radiogroup`s (`#modeSeg`, `#profSeg`) handle
+  Arrow-Up/Down/Left/Right to move selection (WAI-ARIA pattern); theme/lang
+  toggle buttons expose `aria-pressed`; the Arrange-Mode modal is a
+  `role="dialog" aria-modal="true"` with a Tab focus trap and `aria-hidden`
+  toggling. The `.page-card` reorder targets expose `role="button"` with
+  keyboard reorder via arrow keys.
 
 ### Aurora UI (src/ui.html)
 - **Two-column layout** (900 px): left column sticky frame list, right column settings stack.
@@ -198,7 +209,8 @@ All UI state is the `S` object in `src/ui.html`.
 - **Prototype**: a self-contained local HTML prototype (not tracked in this
   repo). Its tokens/patterns now live in the `src/ui.html` style block — match
   those when making UI changes.
-- **`prefers-reduced-motion`**: all conic animations disabled automatically.
+- **`prefers-reduced-motion`**: all conic animations, the `.results-card` rise
+  and the `.arrange-view` fade are disabled automatically.
 - **`<button>` elements need an explicit `color` in every theme.** Browsers apply
   their own default button text colour (effectively black) unless CSS sets
   `color` explicitly — it is *not* enough to rely on inheriting `--fg` from the
@@ -268,11 +280,17 @@ All UI state is the `S` object in `src/ui.html`.
   `getPako()` in `src/ui.html` and `resolvePako()` in `pdf-core.js`, checking
   `globalThis`, `self`, and `window`, and handling `pako.default`. Do not call
   `PDFMerge.optimizeStreams` with a bare `pako` or `self.pako` directly.
+- **Figma frame IDs go into HTML attributes and CSS selectors.** Use the
+  `attrEsc()` helper when writing `data-*` attributes (neutralises `&`, `"`, `<`,
+  `>`, `'`) and `selAttr()` when building a `[data-x="…"]` selector (escapes `"`
+  and `\`). The raw `[data-thumb="${msg.id}"]` pattern previously broke the whole
+  `onmessage` handler if an ID ever contained a quote or bracket. Figma IDs
+  (`1:23`) are safe today, but keep the helpers.
 - **FOGRA39 profile licensing.** ECI profiles are free to use and redistribute
   unmodified (see `NOTICE.md`). The file currently came from a local Adobe/ECI
   install; if provenance matters, replace with the pristine ECI download. Print
   shops can supply their own profile.
-- **Generated `ui.html` is large (~1.35 MB)** because of the inlined ICC profile
+- **Generated `ui.html` is large (~1.4 MB)** because of the inlined ICC profile
   (~650 KB) and libraries. That is expected and loads once.
 - **Manifest ID.** The Figma Community plugin ID is `1653737759217582417`; keep
   that value in `manifest.json` after publishing starts.

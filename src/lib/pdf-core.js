@@ -173,7 +173,7 @@
     info += ` /Creator (${pdfTextEscape(meta.creator || 'Finally — Better exports for Figma')})`;
     info += ` /Producer (Finally — Better exports for Figma)`;
     info += ` /CreationDate (${pdfDate(now)}) /ModDate (${pdfDate(now)})`;
-    if (pdfx) info += ` /GTS_PDFXVersion (PDF/X-1:2001) /GTS_PDFXConformance (PDF/X-1a:2001) /Trapped /False`;
+    if (pdfx) info += ` /GTS_PDFXVersion (PDF/X-1a:2001) /GTS_PDFXConformance (PDF/X-1a:2001) /Trapped /False`;
     info += ' >>\n';
     push(info);
     endObj();
