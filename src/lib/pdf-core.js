@@ -103,8 +103,25 @@
   // ── CMYK PDF assembler ──────────────────────────────────────────────────────
   // pages: [{ cmyk:Uint8Array, imgW, imgH, ptW, ptH, bleedPt }]
   // opts:  { cropMarks, meta:{title,author,subject,creator}, pdfx, iccProfile, outputCondition }
+  function encodeCmykPage(page, opts) {
+    opts = opts || {};
+    const useJpeg = opts.compression === 'jpeg';
+    return {
+      ...page,
+      comp: useJpeg
+        ? encodeCmykJpeg(page.cmyk, page.imgW, page.imgH, opts.jpegQuality || 85)
+        : pako.deflate(page.cmyk),
+      imageFilter: useJpeg ? 'DCTDecode' : 'FlateDecode',
+    };
+  }
+
+  function encodeCmykPages(pages, opts) {
+    return pages.map(page => (page && page.comp ? page : encodeCmykPage(page, opts)));
+  }
+
   function assembleCmykPdf(pages, opts) {
     opts = opts || {};
+    const encoded = encodeCmykPages(pages, opts);
     const meta = opts.meta || {};
     const cropMarks = !!opts.cropMarks;
     const iccProfile = opts.iccProfile || null;
@@ -129,13 +146,6 @@
     const startObj = n => { xref[n] = offset; push(`${n} 0 obj\n`); };
     const endObj = () => push('endobj\n');
 
-    // Image encoding: lossless Flate (default) or lossy DCTDecode (CMYK JPEG).
-    const useJpeg = opts.compression === 'jpeg';
-    const imageFilter = useJpeg ? 'DCTDecode' : 'FlateDecode';
-    const encoded = pages.map(p => useJpeg
-      ? encodeCmykJpeg(p.cmyk, p.imgW, p.imgH, opts.jpegQuality || 85)
-      : pako.deflate(p.cmyk));
-
     // Reserve object numbers.
     const catalogN = alloc();
     const pagesN = alloc();
@@ -145,7 +155,7 @@
       outputIntentN = alloc();
       if (iccProfile) iccN = alloc();
     }
-    const pageObjs = pages.map(() => ({ pageN: alloc(), contentN: alloc(), imageN: alloc() }));
+    const pageObjs = encoded.map(() => ({ pageN: alloc(), contentN: alloc(), imageN: alloc() }));
 
     push('%PDF-1.5\n%\xFF\xFF\xFF\xFF\n');
 
@@ -201,8 +211,8 @@
 
     const gap = 5.67, mlen = 14.17; // ≈2mm gap, ≈5mm mark length
 
-    for (let i = 0; i < pages.length; i++) {
-      const p = pages[i];
+    for (let i = 0; i < encoded.length; i++) {
+      const p = encoded[i];
       const { ptW, ptH, imgW, imgH } = p;
       const bleedPt = p.bleedPt || 0;
       const o = pageObjs[i];
@@ -272,10 +282,11 @@
       // this. An explicit /Decode array makes the PDF-level mapping correct
       // for every PDF renderer regardless of Adobe-marker heuristics, while the
       // raw JPEG stream itself remains correct when opened as a standalone file.
-      const decodeArr = useJpeg ? ' /Decode [1 0 1 0 1 0 1 0]' : '';
+      const imageFilter = p.imageFilter || (opts.compression === 'jpeg' ? 'DCTDecode' : 'FlateDecode');
+      const decodeArr = imageFilter === 'DCTDecode' ? ' /Decode [1 0 1 0 1 0 1 0]' : '';
       push(`<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH}` +
-        ` /ColorSpace /DeviceCMYK /BitsPerComponent 8${decodeArr} /Filter /${imageFilter} /Length ${comp.length} >>\nstream\n`);
-      push(comp);
+        ` /ColorSpace /DeviceCMYK /BitsPerComponent 8${decodeArr} /Filter /${imageFilter} /Length ${p.comp.length} >>\nstream\n`);
+      push(p.comp);
       push('\nendstream\n');
       endObj();
     }
@@ -289,7 +300,7 @@
       push(`${String(xref[i] || 0).padStart(10, '0')} 00000 n \n`);
     }
 
-    const id = hashHex(encoded);
+    const id = hashHex(encoded.map(p => p.comp));
     push(`trailer\n<< /Size ${totalObjs + 1} /Root ${catalogN} 0 R /Info ${infoN} 0 R` +
       ` /ID [<${id}> <${id}>] >>\nstartxref\n${xrefOffset}\n%%EOF\n`);
 
@@ -755,5 +766,5 @@
     return result;
   }
 
-  return { MM_TO_PT, rgbaToCmyk, assembleCmykPdf, encodeCmykJpeg, pdfDate, pdfTextEscape, looksLikeOperatorStream, reduceOperatorPrecision };
+  return { MM_TO_PT, rgbaToCmyk, assembleCmykPdf, encodeCmykPage, encodeCmykPages, encodeCmykJpeg, pdfDate, pdfTextEscape, looksLikeOperatorStream, reduceOperatorPrecision };
 });

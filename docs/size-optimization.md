@@ -192,6 +192,7 @@ corrupt output.
 
 **Pipeline order in `buildMergedRgbPdf` / `buildSingleRgbPdf`:**
 `copyPages` → crop marks/bleed → **`optimizeStreams` (if enabled)** →
+**`optimizeImages` (only in Max, for safe RGB JPEG downscale/recompress)** →
 `dedupeStreams` → `doc.save({ useObjectStreams: true })`.
 
 Optimize *before* dedupe so that glyph streams differing only in precision noise
@@ -236,6 +237,10 @@ stream; assert the content stream decodes to reduced precision and carries
 it), the doc re-opens/parses, output is smaller, and a sentinel coordinate stays
 within `0.5·10^-decimals`.
 
+`optimizeImages` (integration): create a PDF with a large RGB JPEG image, run
+`optimizeImages` with a smaller `maxDim`, and assert the image stream shrinks,
+the `/Width` and `/Height` entries update, and the final PDF still loads.
+
 ### 4.5 Build
 
 No new inject markers. After edits: `npm run build` to regenerate `ui.html`, then
@@ -254,9 +259,9 @@ No new inject markers. After edits: `npm run build` to regenerate `ui.html`, the
   2631) a denylist would miss is caught by both (§4.2).
 - **Colour banding.** Avoided by keeping colour operands at full precision (~3 KB,
   §3); the size win is geometry-only.
-- **Images.** This CV had none; the win is geometry, not pixels. If a frame has a
-  raster photo, that data is image streams we deliberately skip — the separate
-  "image downscale/JPEG in RGB path" idea (roadmap) is the complementary lever.
+- **Images.** The Max preset now also downscales and recompresses safe RGB JPEG
+  images. It skips masked, non-RGB, and non-JPEG image streams, so the risk stays
+  bounded and the gain is opt-in.
 - **Determinism.** Dedupe-after-optimize relies on pako level 9 being
   deterministic (it is) so identical glyphs collapse.
 - **1 dp** can visibly shift hairline strokes/very small type — gated behind the
@@ -268,8 +273,9 @@ No new inject markers. After edits: `npm run build` to regenerate `ui.html`, the
 
 - [x] `reduceOperatorPrecision` (tokenizer, operator-aware) + `looksLikeOperatorStream` in `pdf-core.js`
 - [x] `optimizeStreams` (allowlist gating) in `pdf-merge.js`
+- [x] `optimizeImages` (safe RGB JPEG downscale/recompress) in `pdf-merge.js`
 - [x] Wire into `buildMergedRgbPdf` / `buildSingleRgbPdf`
 - [x] UI control via shared quality presets (highest = off, medium = 2 dp, low = 1 dp) + persistence
-- [x] Tests (tokenizer: strings/hex/inline-image/colour-preserve/binary-reject + end-to-end optimize) — 13 new tests, 32 total
-- [x] `npm run build` ✓ · `npm test` 32/32 ✓ · manual Figma check — done; surfaced `pako` global/build-injection issues; fixed with `getPako()` / `resolvePako()` and replacement callbacks in `build.mjs`
+- [x] Tests (tokenizer: strings/hex/inline-image/colour-preserve/binary-reject + end-to-end optimize) — 14 new tests, 34 total
+- [x] `npm run build` ✓ · `npm test` 34/34 ✓ · manual Figma check — done; surfaced `pako` global/build-injection issues; fixed with `getPako()` / `resolvePako()` and replacement callbacks in `build.mjs`
 - [x] Update AGENTS.md §5/§6/§7/§8 — done

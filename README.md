@@ -4,9 +4,13 @@ Print-ready PDF export plugin for Figma.
 
 - **RGB** — vector PDF (text/shapes stay crisp), multi-page merge or per-frame ZIP.
   Merged PDFs deduplicate identical fonts/images across pages to keep files small.
+  The "Standard" preset trims vector precision, while "Max" also downscales safe
+  RGB JPEG images and recompresses them when that saves space.
 - **Size optimization** — Figma writes coordinates with 6 redundant decimals;
-  the RGB path can round them (2 dp standard, 1 dp maximum option) and
-  re-deflate streams, shrinking a typical CV by ≈55% while keeping text selectable.
+  the RGB path can round them (2 dp standard, 1 dp maximum option), re-deflate
+  streams, and in Max mode recompress large photos. There is also a merged-PDF
+  size budget mode that tries Off → Standard → Max and stops at the first result
+  under your target.
   See [`docs/size-optimization.md`](docs/size-optimization.md).
 - **CMYK** — raster PDF with `DeviceCMYK` images, ink-limit/GCR control, and
   explicit DPI plus JPEG/Flate compression controls.

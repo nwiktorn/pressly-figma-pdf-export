@@ -98,7 +98,7 @@ body[data-theme="dark"] .brand-logo svg.brand-logo-dark { display: block; }
 .card-h .ttl { font-size: 12px; font-weight: 650; letter-spacing: .01em; }
 .card-h .meta { margin-left: auto; font-size: 11px; color: var(--faint); font-family: var(--mono); }
 .card-b { padding: 0 14px 14px; }
-.card-h.click { cursor: pointer; user-select: none; font: inherit; text-align: left; background: none; border: none; width: 100%; color: inherit; border-radius: var(--r); }
+.card-h.click { cursor: pointer; user-select: none; font: inherit; text-align: left; background: none; border: none; width: 100%; color: var(--fg); border-radius: var(--r); }
 .card-h.click:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
 .chev { margin-left: auto; color: var(--faint); transition: transform .22s ease; }
 .card.col .chev { transform: rotate(-90deg); }
@@ -205,6 +205,7 @@ body.reordering, body.reordering * { cursor: grabbing !important; }
 .pills { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
 .pill { font: inherit; text-align: center; border: 1px solid var(--border); border-radius: 10px; padding: 10px 6px; cursor: pointer; background: var(--surface); color: var(--fg); transition: .14s; line-height: 1.25; }
 .pill:hover { border-color: var(--border-2); }
+.pill:disabled { opacity: .55; cursor: default; }
 .pill b { font-size: 13px; font-weight: 650; font-family: var(--mono); display: block; }
 .pill span { display: block; font-size: 9.5px; color: var(--faint); margin-top: 2px; }
 .pill.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
@@ -252,7 +253,7 @@ input[type=range] { accent-color: var(--accent); }
 /* ── footer ── */
 .footer { display: flex; gap: 10px; padding: 13px 20px; border-top: 1px solid var(--border); background: var(--surface); flex-shrink: 0; }
 .footer .spacer { flex: 1; }
-.btn { font: inherit; font-size: 13px; font-weight: 600; border-radius: 11px; padding: 11px 16px; cursor: pointer; border: 1px solid transparent; transition: .15s; }
+.btn { font: inherit; font-size: 13px; font-weight: 600; border-radius: 11px; padding: 11px 16px; cursor: pointer; border: 1px solid transparent; color: var(--fg); transition: .15s; }
 .btn-ghost { background: var(--surface); border-color: var(--border-2); color: var(--muted); }
 .btn-ghost:hover { color: var(--fg); border-color: var(--faint); }
 .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
@@ -438,11 +439,18 @@ input[type=range] { accent-color: var(--accent); }
         </div>
         <div class="banner info">
           <svg viewBox="0 0 24 24" fill="none"><path d="M4 14h7v6H4zM13 4h7v16h-7z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 11V8.5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-          <span>Safe compression for Figma vector PDFs: reduces geometry streams while text stays selectable.</span>
+          <span>Standard reduces geometry streams while text stays selectable. Max also recompresses large photos.</span>
         </div>
         <div class="banner warn hidden" id="bannerOptMax">
           <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l9 16H3l9-16z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 10v4M12 17h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          <span>Maximum compression rounds geometry more aggressively. Check the preview for very small text and hairlines.</span>
+          <span>Maximum compression rounds geometry more aggressively and may downscale JPEG photos. Check the preview for very small text and hairlines.</span>
+        </div>
+        <div class="divider"></div>
+        <label class="check" id="budgetCheckRow"><input type="checkbox" id="budgetCheck"><span class="lbl" id="budgetCheckLbl">Auto-fit to budget</span></label>
+        <div class="row" id="budgetRow"><span class="lbl" id="budgetTargetLbl">Target size</span><input type="number" class="form-input short" id="budgetMb" value="2" min="0.1" max="50" step="0.1" aria-label="Target size in MB"><span class="form-unit">MB</span></div>
+        <div class="banner info" id="budgetInfo">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M4 14h7v6H4zM13 4h7v16h-7z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 11V8.5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <span>Tries Off, Standard, then Max and stops at the first result under your target.</span>
         </div>
       </div>
       <!-- CMYK details (visible only for print raster exports) -->
@@ -566,7 +574,7 @@ let draggingPageId = null;
 let hasInit = false;
 let initialSelectedIds = new Set();
 const thumbUrls = new Map();
-const S = { mode: 'multi', profile: 'rgb', lang: 'en', theme: 'light', scale: 3, bleed: false, bleedMm: 3, cropMarks: false, whiteBg: true, inkLimit: 320, pdfx: false, compression: 'flate', jpegQuality: 85, optimize: 'standard' };
+const S = { mode: 'multi', profile: 'rgb', lang: 'en', theme: 'light', scale: 3, bleed: false, bleedMm: 3, cropMarks: false, whiteBg: true, inkLimit: 320, pdfx: false, compression: 'flate', jpegQuality: 85, optimize: 'standard', sizeBudget: false, budgetMb: 2 };
 
 // ─── DOM ──────────────────────────────────────────────────────────────────────
 const $ = id => document.getElementById(id);
@@ -609,11 +617,16 @@ const I18N = {
     optStandardHint: '~55% smaller',
     optMax: 'Max',
     optMaxHint: '~67% smaller',
-    optInfo: 'Safe compression for Figma vector PDFs: reduces geometry streams while text stays selectable.',
-    optMaxWarn: 'Maximum compression rounds geometry more aggressively. Check the preview for very small text and hairlines.',
+    optInfo: 'Standard reduces geometry streams while text stays selectable. Max also recompresses large photos.',
+    optMaxWarn: 'Maximum compression rounds geometry more aggressively and may downscale JPEG photos. Check the preview for very small text and hairlines.',
+    sizeBudget: 'Auto-fit to budget',
+    sizeBudgetTarget: 'Target size',
+    sizeBudgetInfo: 'Tries Off, Standard, then Max and stops at the first result under your target.',
+    budgeting: 'Sizing to budget...',
     cmykQuality: 'CMYK raster quality',
     imageCompression: 'Image compression',
     jpegQuality: 'JPEG quality',
+    jpegError: 'JPEG error',
     inkLimit: 'Ink limit',
     printOptions: 'Print options',
     bleed: 'Bleed',
@@ -703,11 +716,16 @@ const I18N = {
     optStandardHint: '~55% mniej',
     optMax: 'Max',
     optMaxHint: '~67% mniej',
-    optInfo: 'Bezpieczna kompresja wektorowego PDF-a z Figmy: zmniejsza strumienie geometrii, a tekst nadal zostaje zaznaczalny.',
-    optMaxWarn: 'Maksymalna kompresja mocniej zaokrągla geometrię. Sprawdź podgląd przy bardzo drobnym tekście i cienkich liniach.',
+    optInfo: 'Standard zmniejsza strumienie geometrii, a tekst nadal zostaje zaznaczalny. Max dodatkowo recompresuje duże zdjęcia.',
+    optMaxWarn: 'Maksymalna kompresja mocniej zaokrągla geometrię i może zmniejszać rozdzielczość zdjęć JPEG. Sprawdź podgląd przy bardzo drobnym tekście i cienkich liniach.',
+    sizeBudget: 'Dopasuj do limitu',
+    sizeBudgetTarget: 'Docelowy rozmiar',
+    sizeBudgetInfo: 'Próbuje Wył., Standardową, potem Maksymalną i kończy na pierwszym wyniku poniżej limitu.',
+    budgeting: 'Dopasowuję do limitu...',
     cmykQuality: 'Jakość rastra CMYK',
     imageCompression: 'Kompresja obrazu',
     jpegQuality: 'Jakość JPEG',
+    jpegError: 'Błąd JPEG',
     inkLimit: 'Limit farby',
     printOptions: 'Opcje druku',
     bleed: 'Rozpad (bleed)',
@@ -801,6 +819,61 @@ function getPako() {
   throw new Error('Nie załadowano biblioteki kompresji PDF (pako). Uruchom npm run build i wczytaj plugin ponownie.');
 }
 
+function getJpegTools() {
+  return {
+    async decodeJpeg(bytes) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
+        img.onload = () => {
+          try {
+            const width = img.naturalWidth || img.width;
+            const height = img.naturalHeight || img.height;
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) throw new Error(t('jpegError'));
+            ctx.drawImage(img, 0, 0);
+            const rgba = new Uint8Array(ctx.getImageData(0, 0, width, height).data);
+            URL.revokeObjectURL(url);
+            resolve({ rgba, width, height });
+          } catch (err) {
+            URL.revokeObjectURL(url);
+            reject(err);
+          }
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error(t('jpegError')));
+        };
+        img.src = url;
+      });
+    },
+    async encodeJpeg(rgba, width, height, quality) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error(t('jpegError'));
+      const imageData = ctx.createImageData(width, height);
+      imageData.data.set(rgba instanceof Uint8Array ? rgba : new Uint8Array(rgba));
+      ctx.putImageData(imageData, 0, 0);
+      const blob = await new Promise((resolve, reject) => {
+        if (!canvas.toBlob) {
+          reject(new Error(t('jpegError')));
+          return;
+        }
+        canvas.toBlob(result => {
+          if (!result) reject(new Error(t('jpegError')));
+          else resolve(result);
+        }, 'image/jpeg', Math.max(0.01, Math.min(0.98, (quality || 80) / 100)));
+      });
+      return new Uint8Array(await blob.arrayBuffer());
+    },
+  };
+}
+
 function applyTheme() {
   document.body.dataset.theme = S.theme;
   document.querySelectorAll('[data-theme-option]').forEach(btn => {
@@ -846,6 +919,10 @@ function applyLocale() {
   setText('#optimizeGroup [data-opt="max"] span', t('optMaxHint'));
   setText('#optimizeCard .banner.info span', t('optInfo'));
   setText('#bannerOptMax span', t('optMaxWarn'));
+  setText('#budgetCheckLbl', t('sizeBudget'));
+  setText('#budgetTargetLbl', t('sizeBudgetTarget'));
+  $('budgetMb').setAttribute('aria-label', t('sizeBudgetTarget'));
+  setText('#budgetInfo span', t('sizeBudgetInfo'));
   setText('#qualityCard .eyebrow', t('cmykQuality'));
   document.querySelector('#compression').setAttribute('aria-label', t('imageCompression'));
   setText('#compressionLbl', t('imageCompression'));
@@ -923,6 +1000,7 @@ document.querySelectorAll('input[name="mode"]').forEach(r => r.addEventListener(
   $('modeMultiCard').classList.toggle('on', S.mode === 'multi');
   $('modeSepCard').classList.toggle('on', S.mode === 'separate');
   $('fileExt').textContent = S.mode === 'separate' ? '.zip' : '.pdf';
+  syncQualityControls();
   updateBtn();
   renderPageOrder();
 }));
@@ -936,6 +1014,7 @@ document.querySelectorAll('input[name="profile"]').forEach(r => r.addEventListen
   $('bannerCMYK').classList.toggle('hidden', S.profile !== 'cmyk');
   $('optimizeCard').classList.toggle('hidden', S.profile !== 'rgb');
   $('qualityCard').classList.toggle('hidden', S.profile !== 'cmyk');
+  syncQualityControls();
   updateDpiReadout();
 }));
 
@@ -960,6 +1039,16 @@ $('jpegQuality').addEventListener('input', e => {
   S.jpegQuality = parseInt(e.target.value, 10) || 85;
   syncQualityControls();
 });
+$('budgetCheck').addEventListener('change', e => {
+  S.sizeBudget = !!e.target.checked;
+  syncQualityControls();
+  saveSettings();
+});
+$('budgetMb').addEventListener('input', e => {
+  S.budgetMb = Math.max(0.1, parseFloat(e.target.value) || 2);
+  syncQualityControls();
+  saveSettings();
+});
 
 function syncQualityControls() {
   document.querySelectorAll('#dpiGroup .pill').forEach(p => {
@@ -967,8 +1056,14 @@ function syncQualityControls() {
   });
   document.querySelectorAll('#optimizeGroup .pill').forEach(p => {
     p.classList.toggle('on', p.dataset.opt === S.optimize);
+    p.disabled = S.sizeBudget && S.profile === 'rgb' && S.mode === 'multi';
   });
   $('bannerOptMax').classList.toggle('hidden', S.optimize !== 'max');
+  $('budgetCheck').checked = S.sizeBudget;
+  $('budgetMb').value = S.budgetMb;
+  $('budgetCheckRow').classList.toggle('hidden', S.profile !== 'rgb' || S.mode !== 'multi');
+  $('budgetRow').classList.toggle('hidden', S.profile !== 'rgb' || S.mode !== 'multi' || !S.sizeBudget);
+  $('budgetInfo').classList.toggle('hidden', S.profile !== 'rgb' || S.mode !== 'multi');
   $('compression').value = S.compression;
   $('jpegQualityRow').classList.toggle('hidden', S.compression !== 'jpeg');
   $('jpegQuality').value = S.jpegQuality;
@@ -1370,6 +1465,7 @@ function collectSettings() {
     whiteBg: S.whiteBg, inkLimit: S.inkLimit, pdfx: S.pdfx,
     compression: S.compression, jpegQuality: S.jpegQuality,
     optimize: S.optimize,
+    sizeBudget: S.sizeBudget, budgetMb: S.budgetMb,
     filename: $('filename').value, metaTitle: $('metaTitle').value, metaAuthor: $('metaAuthor').value,
   };
 }
@@ -1401,6 +1497,8 @@ function applySettings(s) {
   S.scale = s.scale || (legacyQuality && legacyQuality.scale) || S.scale;
   S.compression = s.compression || (legacyQuality && legacyQuality.compression) || S.compression;
   S.jpegQuality = s.jpegQuality || (legacyQuality && legacyQuality.jpegQuality) || S.jpegQuality;
+  S.sizeBudget = !!s.sizeBudget;
+  S.budgetMb = Math.max(0.1, s.budgetMb || 2);
   syncQualityControls();
   const setCheck = (id, val, type = 'change') => {
     const el = $(id); if (el && typeof val === 'boolean') { el.checked = val; fire(el, type); }
@@ -1584,8 +1682,12 @@ async function handleExportDone(data) {
       triggerDownload(url, archiveName + '.zip');
       showResults([{ name: archiveName + '.zip', size: blob.size, url }]);
     } else {
-      showProgress(t('mergingPages'), 78);
-      const pdf = await buildMergedRgbPdf(data);
+      const budgetMb = Math.max(0.1, S.budgetMb || 2);
+      if (S.sizeBudget) showProgress(t('budgeting'), 78, `${plural('pagesCount', data.length)} · ${budgetMb} MB`);
+      else showProgress(t('mergingPages'), 78);
+      const pdf = S.sizeBudget
+        ? await buildMergedRgbPdfWithBudget(data, budgetMb * 1024 * 1024)
+        : await buildMergedRgbPdf(data);
       const blob = new Blob([pdf], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
       triggerDownload(url, archiveName + '.pdf');
@@ -1597,25 +1699,64 @@ async function handleExportDone(data) {
 function safeName(n) { return n.replace(/[^\w\s\-]/g, '_').trim(); }
 
 // ─── sRGB PDF (pdf-lib) ───────────────────────────────────────────────────────
-async function buildMergedRgbPdf(data) {
+async function buildMergedRgbBaseBytes(data) {
   const { PDFDocument } = PDFLib;
   const merged = await PDFDocument.create();
   setMeta(merged);
-  for (const f of data) {
+  for (let i = 0; i < data.length; i++) {
+    const f = data[i];
     const src = await PDFDocument.load(new Uint8Array(f.bytes));
     const pages = await merged.copyPages(src, [...Array(src.getPageCount()).keys()]);
     pages.forEach(p => { merged.addPage(p); if (S.cropMarks || S.bleed) addCropMarksRgb(p); });
+    if (data.length > 1) await pauseForPaint();
   }
-  if (S.optimize !== 'off') {
-    const decimals = S.optimize === 'max' ? 1 : 2;
-    PDFMerge.optimizeStreams(PDFLib, getPako(), PDFCore, merged, { decimals });
+  return merged.save();
+}
+
+async function finalizeMergedRgbBytes(baseBytes, optimize = S.optimize) {
+  const { PDFDocument } = PDFLib;
+  const merged = await PDFDocument.load(baseBytes);
+  return finalizeRgbDoc(merged, optimize);
+}
+
+async function finalizeRgbDoc(doc, optimize = S.optimize) {
+  if (optimize !== 'off') {
+    const decimals = optimize === 'max' ? 1 : 2;
+    PDFMerge.optimizeStreams(PDFLib, getPako(), PDFCore, doc, { decimals });
+    if (optimize === 'max') {
+      await PDFMerge.optimizeImages(PDFLib, getJpegTools(), doc, {
+        maxDim: 1800,
+        jpegQuality: 82,
+        yield: pauseForPaint,
+      });
+    }
   }
   // Collapse identical fonts/images duplicated across pages (big win for
   // multi-page CVs where the same font would otherwise be stored per page).
   // Run after optimizeStreams so precision-reduced glyph streams that become
   // byte-identical can be deduplicated.
-  PDFMerge.dedupeStreams(PDFLib, merged);
-  return merged.save();
+  PDFMerge.dedupeStreams(PDFLib, doc);
+  return doc.save();
+}
+
+async function buildMergedRgbPdf(data, optimize = S.optimize) {
+  const baseBytes = await buildMergedRgbBaseBytes(data);
+  return finalizeMergedRgbBytes(baseBytes, optimize);
+}
+
+async function buildMergedRgbPdfWithBudget(data, budgetBytes) {
+  const baseBytes = await buildMergedRgbBaseBytes(data);
+  const candidates = ['off', 'standard', 'max'];
+  let best = null;
+  for (let i = 0; i < candidates.length; i++) {
+    const preset = candidates[i];
+    showProgress(t('budgeting'), 82 + i * 5, preset === 'off' ? t('optOff') : preset === 'standard' ? t('optStandard') : t('optMax'));
+    const bytes = await finalizeMergedRgbBytes(baseBytes, preset);
+    if (!best || bytes.length < best.length) best = bytes;
+    if (bytes.length <= budgetBytes) return bytes;
+    await pauseForPaint();
+  }
+  return best;
 }
 
 async function buildSingleRgbPdf(bytes) {
@@ -1625,11 +1766,7 @@ async function buildSingleRgbPdf(bytes) {
   setMeta(doc);
   const pages = await doc.copyPages(src, [...Array(src.getPageCount()).keys()]);
   pages.forEach(p => { doc.addPage(p); if (S.cropMarks || S.bleed) addCropMarksRgb(p); });
-  if (S.optimize !== 'off') {
-    const decimals = S.optimize === 'max' ? 1 : 2;
-    PDFMerge.optimizeStreams(PDFLib, getPako(), PDFCore, doc, { decimals });
-  }
-  return doc.save();
+  return finalizeRgbDoc(doc, S.optimize);
 }
 
 function setMeta(doc) {
@@ -1674,6 +1811,7 @@ function addCropMarksRgb(page) {
 
 // ─── CMYK PDF builder ─────────────────────────────────────────────────────────
 async function buildCmykPdf(data) {
+  const opts = cmykOpts();
   const pageSpecs = [];
   for (let i = 0; i < data.length; i++) {
     const f = data[i];
@@ -1682,9 +1820,15 @@ async function buildCmykPdf(data) {
     const ptW = f.width * 0.75;
     const ptH = f.height * 0.75;
     const bleedPt = S.bleed ? S.bleedMm * PDFCore.MM_TO_PT : 0;
-    pageSpecs.push({ cmyk, imgW, imgH, ptW, ptH, bleedPt });
+    pageSpecs.push(PDFCore.encodeCmykPage({ cmyk, imgW, imgH, ptW, ptH, bleedPt }, opts));
+    if (data.length > 1) {
+      showProgress(t('exportFrameCmyk', { i: i + 1, n: data.length }), 72 + Math.round((i + 1) / data.length * 16), f.name);
+      await pauseForPaint();
+    }
   }
-  return PDFCore.assembleCmykPdf(pageSpecs, cmykOpts());
+  if (data.length > 1) showProgress(t('processing'), 92, plural('pagesCount', data.length));
+  await pauseForPaint();
+  return PDFCore.assembleCmykPdf(pageSpecs, opts);
 }
 
 // Options shared by every CMYK page: crop marks, PDF/X intent, metadata.
@@ -1725,6 +1869,12 @@ async function pngToRgba(pngBytes) {
   });
 }
 
+function pauseForPaint() {
+  return new Promise(resolve => {
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => resolve());
+    else setTimeout(resolve, 0);
+  });
+}
 
 // ─── Progress / Results UI ────────────────────────────────────────────────────
 function showProgress(title, pct, sub = '') {

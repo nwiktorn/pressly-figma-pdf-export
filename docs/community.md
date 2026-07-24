@@ -14,7 +14,8 @@ Print-ready PDF export — CMYK, bleed, crop marks and PDF/X-1a.
 Export Figma frames to PDFs that are actually ready for print.
 
 - **RGB vector PDF** — text and shapes stay crisp; merge frames into one
-  document or export each frame to a ZIP.
+  document or export each frame to a ZIP. Standard mode trims vector precision,
+  and Max additionally recompresses safe RGB JPEG images when it helps file size.
 - **CMYK PDF** — frames are rasterised to `DeviceCMYK` with an adjustable ink
   limit (GCR) for coated or uncoated stock, with optional JPEG compression for
   dramatically smaller files.

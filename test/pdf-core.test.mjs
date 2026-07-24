@@ -153,6 +153,20 @@ function solidCmyk(w, h, r, g, b) {
   return PDFCore.rgbaToCmyk(rgba, w, h, 400);
 }
 
+function makeRgbJpeg(w, h, quality = 95) {
+  const rgba = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      rgba[i] = (x * 5 + y * 3) & 255;
+      rgba[i + 1] = (x * 2 + y * 7) & 255;
+      rgba[i + 2] = (255 - ((x * 11 + y * 13) & 255)) & 255;
+      rgba[i + 3] = 255;
+    }
+  }
+  return jpeg.encode({ data: Buffer.from(rgba), width: w, height: h }, quality).data;
+}
+
 await test('encodeCmykJpeg: valid JPEG markers + Adobe APP14', () => {
   const jpg = PDFCore.encodeCmykJpeg(solidCmyk(16, 16, 128, 64, 32), 16, 16, 85);
   assert.equal(jpg[0], 0xff); assert.equal(jpg[1], 0xd8);                 // SOI
@@ -200,6 +214,17 @@ await test('assembleCmykPdf: JPEG path parses, uses DCTDecode, beats Flate on si
   await PDFDocument.load(jpg);
 });
 
+await test('encodeCmykPage: pre-encodes a page for chunked assembly', async () => {
+  const page = makeCmykPage(48, 48, 144, 144);
+  const encoded = PDFCore.encodeCmykPage(page, { compression: 'jpeg', jpegQuality: 80 });
+  assert.ok(encoded.comp instanceof Uint8Array, 'encoded JPEG bytes present');
+  assert.equal(encoded.imageFilter, 'DCTDecode');
+  const bytes = PDFCore.assembleCmykPdf([encoded], { compression: 'jpeg', jpegQuality: 80 });
+  const s = dec.decode(bytes);
+  assert.ok(s.includes('/DCTDecode'), 'pre-encoded page assembles correctly');
+  await PDFDocument.load(bytes);
+});
+
 await test('assembleCmykPdf: JPEG path declares explicit inverting /Decode array (Ghostscript/Acrobat compatibility)', async () => {
   // Regression test for a real colour-inversion bug: encodeCmykJpeg stores samples
   // inverted (255-ink) with an Adobe APP14 marker, a convention standalone JPEG
@@ -222,6 +247,48 @@ await test('assembleCmykPdf: JPEG path declares explicit inverting /Decode array
   assert.ok(!sFlate.includes('/Decode'),
     'Flate path stores literal (non-inverted) ink values and needs no /Decode override');
   await PDFDocument.load(jpg);
+});
+
+await test('optimizeImages: downscales safe RGB JPEGs and shrinks the PDF', async () => {
+  const w = 640;
+  const h = 480;
+  const jpg = makeRgbJpeg(w, h, 95);
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([400, 300]);
+  const image = await doc.embedJpg(jpg);
+  page.drawImage(image, { x: 0, y: 0, width: 400, height: 300 });
+
+  const before = await doc.save();
+  const loaded = await PDFDocument.load(before);
+  const tools = {
+    decodeJpeg: async bytes => {
+      const decoded = jpeg.decode(Buffer.from(bytes), { formatAsRGBA: true, tolerantDecoding: true });
+      return { rgba: new Uint8Array(decoded.data), width: decoded.width, height: decoded.height };
+    },
+    encodeJpeg: async (rgba, width, height, quality) => {
+      const encoded = jpeg.encode({ data: Buffer.from(rgba), width, height }, quality);
+      return new Uint8Array(encoded.data);
+    },
+  };
+
+  const result = await PDFMerge.optimizeImages(PDFLib, tools, loaded, { maxDim: 160, jpegQuality: 72 });
+  assert.equal(result.processed, 1, 'one image processed');
+  assert.ok(result.bytesSaved > 0, 'bytes saved');
+
+  const imageEntry = [...loaded.context.enumerateIndirectObjects()].find(([, obj]) =>
+    obj instanceof PDFRawStream &&
+    obj.dict.get(PDFName.of('Subtype')) &&
+    obj.dict.get(PDFName.of('Subtype')).toString() === '/Image'
+  );
+  assert.ok(imageEntry, 'image stream found');
+  const imageObj = imageEntry[1];
+  assert.equal(parseInt(String(imageObj.dict.get(PDFName.of('Width'))), 10), 160);
+  assert.equal(parseInt(String(imageObj.dict.get(PDFName.of('Height'))), 10), 120);
+  assert.equal(String(imageObj.dict.get(PDFName.of('Filter'))), '/DCTDecode');
+
+  const after = await loaded.save();
+  assert.ok(after.length < before.length, `PDF shrank: ${before.length} -> ${after.length}`);
+  await PDFDocument.load(after);
 });
 
 await test('dedupeStreams: collapses identical streams and repoints references', async () => {
