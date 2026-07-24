@@ -165,6 +165,36 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     return pages.map(page => (page && page.comp ? page : encodeCmykPage(page, opts)));
   }
 
+  async function encodeCmykPageAsync(page, opts) {
+    opts = opts || {};
+    const useJpeg = opts.compression === 'jpeg';
+    const yieldNow = typeof opts.yield === 'function' ? opts.yield : null;
+    const chunkRows = Math.max(1, opts.chunkRows || 8);
+    if (page && page.comp) return page;
+    if (useJpeg) {
+      return {
+        ...page,
+        comp: yieldNow
+          ? await encodeCmykJpegAsync(page.cmyk, page.imgW, page.imgH, opts.jpegQuality || 85, { yield: yieldNow, chunkRows })
+          : encodeCmykJpeg(page.cmyk, page.imgW, page.imgH, opts.jpegQuality || 85),
+        imageFilter: 'DCTDecode',
+      };
+    }
+    const comp = pako.deflate(page.cmyk);
+    if (yieldNow) await yieldNow();
+    return {
+      ...page,
+      comp,
+      imageFilter: 'FlateDecode',
+    };
+  }
+
+  async function encodeCmykPagesAsync(pages, opts) {
+    const encoded = [];
+    for (const page of pages) encoded.push(await encodeCmykPageAsync(page, opts));
+    return encoded;
+  }
+
   function assembleCmykPdf(pages, opts) {
     opts = opts || {};
     const encoded = encodeCmykPages(pages, opts);
@@ -600,6 +630,111 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     return Uint8Array.from(out);
   }
 
+  async function encodeCmykJpegAsync(cmyk, width, height, quality, opts) {
+    const yieldNow = opts && typeof opts.yield === 'function' ? opts.yield : null;
+    const chunkRows = Math.max(1, (opts && opts.chunkRows) || 8);
+    if (!yieldNow) return encodeCmykJpeg(cmyk, width, height, quality);
+
+    const { table: QT, fdtbl } = buildQuant(quality);
+    const DC_HT = computeHuffmanTbl(STD_DC_NRCODES, STD_DC_VALUES);
+    const AC_HT = computeHuffmanTbl(STD_AC_NRCODES, STD_AC_VALUES);
+    const { category, bitcode } = buildCategoryTables();
+
+    const out = [];
+    let byteNew = 0, bytePos = 7;
+    const writeByte = b => out.push(b & 0xff);
+    const writeWord = w => { writeByte(w >> 8); writeByte(w & 0xff); };
+    const writeBits = bs => {
+      const value = bs[1];
+      let pos = bs[0] - 1;
+      while (pos >= 0) {
+        if (value & (1 << pos)) byteNew |= (1 << bytePos);
+        pos--; bytePos--;
+        if (bytePos < 0) {
+          if (byteNew === 0xff) { writeByte(0xff); writeByte(0); } else writeByte(byteNew);
+          bytePos = 7; byteNew = 0;
+        }
+      }
+    };
+
+    writeWord(0xffd8);
+    writeWord(0xffee); writeWord(14);
+    'Adobe'.split('').forEach(c => writeByte(c.charCodeAt(0)));
+    writeWord(100); writeWord(0); writeWord(0); writeByte(0);
+    writeWord(0xffdb); writeWord(0x0043); writeByte(0);
+    for (let i = 0; i < 64; i++) writeByte(QT[i]);
+    writeWord(0xffc0); writeWord(8 + 3 * 4); writeByte(8);
+    writeWord(height); writeWord(width); writeByte(4);
+    for (let c = 1; c <= 4; c++) { writeByte(c); writeByte(0x11); writeByte(0); }
+    let dhtLen = 2;
+    dhtLen += 1 + 16 + STD_DC_VALUES.length;
+    dhtLen += 1 + 16 + STD_AC_VALUES.length;
+    writeWord(0xffc4); writeWord(dhtLen);
+    writeByte(0x00);
+    for (let i = 1; i <= 16; i++) writeByte(STD_DC_NRCODES[i]);
+    STD_DC_VALUES.forEach(writeByte);
+    writeByte(0x10);
+    for (let i = 1; i <= 16; i++) writeByte(STD_AC_NRCODES[i]);
+    STD_AC_VALUES.forEach(writeByte);
+    writeWord(0xffda); writeWord(6 + 2 * 4); writeByte(4);
+    for (let c = 1; c <= 4; c++) { writeByte(c); writeByte(0x00); }
+    writeByte(0); writeByte(63); writeByte(0);
+
+    const block = new Float64Array(64);
+    const quantized = new Int32Array(64);
+    const DC = [0, 0, 0, 0];
+
+    const processBlock = (comp, bx, by) => {
+      let k = 0;
+      for (let row = 0; row < 8; row++) {
+        const yy = Math.min(by + row, height - 1);
+        for (let col = 0; col < 8; col++) {
+          const xx = Math.min(bx + col, width - 1);
+          block[k++] = (255 - cmyk[(yy * width + xx) * 4 + comp]) - 128;
+        }
+      }
+      fdctAndQuant(block, fdtbl, quantized);
+      const du = new Int32Array(64);
+      for (let j = 0; j < 64; j++) du[ZIGZAG[j]] = quantized[j];
+      const diff = du[0] - DC[comp];
+      DC[comp] = du[0];
+      if (diff === 0) writeBits(DC_HT[0]);
+      else { writeBits(DC_HT[category[32767 + diff]]); writeBits(bitcode[32767 + diff]); }
+      let end = 63;
+      while (end > 0 && du[end] === 0) end--;
+      if (end === 0) { writeBits(AC_HT[0x00]); return; }
+      let i = 1;
+      while (i <= end) {
+        const start = i;
+        while (du[i] === 0 && i <= end) i++;
+        let run = i - start;
+        if (run >= 16) {
+          const n = run >> 4;
+          for (let z = 0; z < n; z++) writeBits(AC_HT[0xf0]);
+          run &= 0x0f;
+        }
+        const val = du[i];
+        writeBits(AC_HT[(run << 4) + category[32767 + val]]);
+        writeBits(bitcode[32767 + val]);
+        i++;
+      }
+      if (end !== 63) writeBits(AC_HT[0x00]);
+    };
+
+    let completedRows = 0;
+    for (let by = 0; by < height; by += 8) {
+      for (let bx = 0; bx < width; bx += 8) {
+        for (let comp = 0; comp < 4; comp++) processBlock(comp, bx, by);
+      }
+      completedRows++;
+      if (completedRows % chunkRows === 0) await yieldNow();
+    }
+
+    if (bytePos >= 0) writeBits([bytePos + 1, (1 << (bytePos + 1)) - 1]);
+    writeWord(0xffd9);
+    return Uint8Array.from(out);
+  }
+
   // ── Content-stream precision reducer ─────────────────────────────────────────
 
   // Returns false when bytes clearly cannot be a PDF operator stream:
@@ -812,7 +947,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     return result;
   }
 
-  return { MM_TO_PT, rgbaToCmyk, assembleCmykPdf, encodeCmykPage, encodeCmykPages, encodeCmykJpeg, pdfDate, pdfTextEscape, looksLikeOperatorStream, reduceOperatorPrecision };
+  return { MM_TO_PT, rgbaToCmyk, assembleCmykPdf, encodeCmykPage, encodeCmykPages, encodeCmykPageAsync, encodeCmykPagesAsync, encodeCmykJpeg, encodeCmykJpegAsync, pdfDate, pdfTextEscape, looksLikeOperatorStream, reduceOperatorPrecision };
 });
 </script>
 <!-- pdf-merge -->
@@ -3025,6 +3160,7 @@ function addCropMarksRgb(page) {
 // ─── CMYK PDF builder ─────────────────────────────────────────────────────────
 async function buildCmykPdf(data) {
   const opts = cmykOpts();
+  const encodeOpts = { ...opts, yield: pauseForPaint, chunkRows: 8 };
   const pageSpecs = [];
   for (let i = 0; i < data.length; i++) {
     const f = data[i];
@@ -3033,7 +3169,7 @@ async function buildCmykPdf(data) {
     const ptW = f.width * 0.75;
     const ptH = f.height * 0.75;
     const bleedPt = S.bleed ? S.bleedMm * PDFCore.MM_TO_PT : 0;
-    pageSpecs.push(PDFCore.encodeCmykPage({ cmyk, imgW, imgH, ptW, ptH, bleedPt }, opts));
+    pageSpecs.push(await PDFCore.encodeCmykPageAsync({ cmyk, imgW, imgH, ptW, ptH, bleedPt }, encodeOpts));
     if (data.length > 1) {
       showProgress(t('exportFrameCmyk', { i: i + 1, n: data.length }), 72 + Math.round((i + 1) / data.length * 16), f.name);
       await pauseForPaint();

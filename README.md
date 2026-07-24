@@ -13,7 +13,8 @@ Print-ready PDF export plugin for Figma.
   under your target.
   See [`docs/size-optimization.md`](docs/size-optimization.md).
 - **CMYK** — raster PDF with `DeviceCMYK` images, ink-limit/GCR control, and
-  explicit DPI plus JPEG/Flate compression controls.
+  explicit DPI plus JPEG/Flate compression controls. JPEG encoding is chunked
+  so large frames yield the UI while they compress.
 - **PDF/X-1a** — embeds a Coated FOGRA39 OutputIntent for print shops.
 - **Bleed** (spad), **crop marks** in registration color, correct `TrimBox`/`BleedBox`,
   white background, PDF metadata (title/author/dates/ID).

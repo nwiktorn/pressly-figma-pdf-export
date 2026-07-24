@@ -225,6 +225,31 @@ await test('encodeCmykPage: pre-encodes a page for chunked assembly', async () =
   await PDFDocument.load(bytes);
 });
 
+await test('encodeCmykPageAsync: yields during large JPEG encode and matches sync output', async () => {
+  const w = 64, h = 64;
+  const cmyk = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    cmyk[i] = (x * 7 + y * 3) & 255;
+    cmyk[i + 1] = (x * 5 + y * 11) & 255;
+    cmyk[i + 2] = (x * 13 + y * 17) & 255;
+    cmyk[i + 3] = (x * 19 + y * 23) & 255;
+  }
+  const page = { cmyk, imgW: w, imgH: h, ptW: 192, ptH: 192, bleedPt: 0 };
+  const sync = PDFCore.encodeCmykPage(page, { compression: 'jpeg', jpegQuality: 82 });
+  let yields = 0;
+  const asyncEncoded = await PDFCore.encodeCmykPageAsync(page, {
+    compression: 'jpeg',
+    jpegQuality: 82,
+    chunkRows: 1,
+    yield: async () => { yields++; },
+  });
+  assert.ok(yields > 0, 'async encoder yielded control');
+  assert.equal(asyncEncoded.imageFilter, 'DCTDecode');
+  assert.deepEqual(asyncEncoded.comp, sync.comp, 'chunked JPEG matches sync output');
+  await PDFDocument.load(PDFCore.assembleCmykPdf([asyncEncoded], { compression: 'jpeg', jpegQuality: 82 }));
+});
+
 await test('assembleCmykPdf: JPEG path declares explicit inverting /Decode array (Ghostscript/Acrobat compatibility)', async () => {
   // Regression test for a real colour-inversion bug: encodeCmykJpeg stores samples
   // inverted (255-ink) with an Adobe APP14 marker, a convention standalone JPEG

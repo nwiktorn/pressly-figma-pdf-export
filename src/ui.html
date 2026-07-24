@@ -1812,6 +1812,7 @@ function addCropMarksRgb(page) {
 // ─── CMYK PDF builder ─────────────────────────────────────────────────────────
 async function buildCmykPdf(data) {
   const opts = cmykOpts();
+  const encodeOpts = { ...opts, yield: pauseForPaint, chunkRows: 8 };
   const pageSpecs = [];
   for (let i = 0; i < data.length; i++) {
     const f = data[i];
@@ -1820,7 +1821,7 @@ async function buildCmykPdf(data) {
     const ptW = f.width * 0.75;
     const ptH = f.height * 0.75;
     const bleedPt = S.bleed ? S.bleedMm * PDFCore.MM_TO_PT : 0;
-    pageSpecs.push(PDFCore.encodeCmykPage({ cmyk, imgW, imgH, ptW, ptH, bleedPt }, opts));
+    pageSpecs.push(await PDFCore.encodeCmykPageAsync({ cmyk, imgW, imgH, ptW, ptH, bleedPt }, encodeOpts));
     if (data.length > 1) {
       showProgress(t('exportFrameCmyk', { i: i + 1, n: data.length }), 72 + Math.round((i + 1) / data.length * 16), f.name);
       await pauseForPaint();

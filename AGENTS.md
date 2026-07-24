@@ -336,16 +336,16 @@ controls · light/dark and EN/PL preferences · Community screenshot set ·
 inversion fix** (explicit `/Decode` array — orange/green no longer render as
 navy/magenta in Ghostscript/Acrobat when JPEG compression + bleed/crop marks are
 combined) · **dark mode pill button text fix** (`.pill` now sets an explicit
-`color`).
+`color`) · **async/chunked CMYK JPEG encoding** (yields during large-image JPEG
+compression so the UI stays responsive).
 
 Possible next steps (not started):
 - **Image downscale/JPEG in the RGB path** — complementary lever for a CV with a
   photo (precision reduction only shrinks geometry, not raster images).
-- **True font re-subsetting** of Figma-embedded fonts (needs fontkit; larger,
-  riskier).
 - **Size budget** mode (auto-pick quality to hit e.g. a 2 MB target).
-- **Async/chunked CMYK JPEG encoding** — encoding large frames is synchronous and
-  can briefly freeze the UI.
+- **True font re-subsetting** of Figma-embedded fonts — the current Figma export
+  path emits Type3 fonts with no embedded font program to subset; this would only
+  matter if we add a broader PDF import/rewrite path.
 - **Multi-node single export** to avoid font duplication at the source.
 - Community publish (icon→PNG, cover, screenshots; see `docs/community.md`).
 - **Audit other UI controls for the same "missing explicit `color` on
