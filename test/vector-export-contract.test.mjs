@@ -113,4 +113,40 @@ await test('generated ui.html bundles the preflight inspector (no stale build)',
   assert.match(built, /className = 'report-file-name'/);
 });
 
+await test('sandbox supports cancellation of an in-progress export', () => {
+  // exportAsync cannot be interrupted mid-frame, but the loop MUST honor a
+  // cancellation request between frames and respond to the UI. It must never
+  // fall back to a PNG/raster path — still native PDF only.
+  const sandbox = readFileSync('code.js', 'utf8');
+  const handler = exportHandler(sandbox);
+
+  assert.match(sandbox, /msg\.type === 'cancelExport'/);   // UI -> sandbox signal
+  assert.match(sandbox, /'exportCancelled'/);             // sandbox -> UI response
+  assert.match(handler, /cancelRequested/);                 // loop honors the flag
+  assert.doesNotMatch(handler, /format\s*===\s*'PNG'/);     // still native PDF
+});
+
+await test('UI exposes a cancelable export with ESC and a Stop control', () => {
+  const ui = readFileSync('src/ui.html', 'utf8');
+
+  assert.match(ui, /id="btnCancelExport"/);            // Stop button in progress overlay
+  assert.match(ui, /type: 'cancelExport'/);            // posts the cancel signal
+  assert.match(ui, /'exportCancelled'/);                // handles the cancelled state
+  assert.doesNotMatch(ui, /getJpegTools|document\.createElement\('canvas'\)/);
+});
+
+await test('UI wires PDF bookmarks/outlines into the native build', () => {
+  // Bookmarks are native /Outlines structure — never a raster/canvas fallback.
+  const ui = readFileSync('src/ui.html', 'utf8');
+  const core = readFileSync('src/lib/pdf-core.js', 'utf8');
+
+  assert.match(core, /function addOutlines\(/);        // DOM-free helper
+  assert.match(ui, /PDFCore\.addOutlines\(/);          // wired into merge + single build
+  assert.match(ui, /id="bookmarksCheck"/);             // checkbox in metadata card
+  assert.match(ui, /bookmarks: false/);                // default off
+  assert.match(ui, /S\.bookmarks/);                    // state transfer
+  assert.match(ui, /reportBookmarks/);                 // shown in final report
+  assert.doesNotMatch(ui, /CMYK|cyan.*magenta|jpeg-js|optimizeImages/);
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ' (with failures)' : ''}`);

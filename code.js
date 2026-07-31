@@ -12,6 +12,11 @@ const ARRANGE_SIZE = { width: 1280, height: 840 };
 
 let cachedSettings = null;
 
+// Cancellation flag for an in-progress export. exportAsync cannot be
+// interrupted mid-frame, so cancellation is honored at frame granularity:
+// the loop checks this between frames and reports back to the UI.
+let cancelRequested = false;
+
 figma.showUI(__html__, { width: NORMAL_SIZE.width, height: NORMAL_SIZE.height, title: 'Finally — Better exports for Figma' });
 
 function frameInfo(node, sectionName = '') {
@@ -117,14 +122,29 @@ figma.ui.onmessage = async (msg) => {
     return;
   }
 
+  // Cancellation signal from the UI (Cancel button / Escape). Honored at the
+  // next frame boundary; never touches the native PDF path.
+  if (msg.type === 'cancelExport') {
+    cancelRequested = true;
+    return;
+  }
+
   if (msg.type === 'export') {
     // Safety net: if Arrange Mode's window was somehow left enlarged,
     // shrink back to the compact default before the progress overlay shows.
     figma.ui.resize(NORMAL_SIZE.width, NORMAL_SIZE.height);
     const { frameIds } = msg;
     const results = [];
+    cancelRequested = false;
 
     for (let i = 0; i < frameIds.length; i++) {
+      // Honor a cancellation request between frames (exportAsync itself
+      // cannot be aborted mid-flight, so frame-granularity is the limit).
+      if (cancelRequested) {
+        figma.ui.postMessage({ type: 'exportCancelled' });
+        return;
+      }
+
       // dynamic-page documentAccess requires the async node getter.
       const node = await figma.getNodeByIdAsync(frameIds[i]);
       if (!node || typeof node.exportAsync !== 'function') continue;
@@ -140,6 +160,10 @@ figma.ui.onmessage = async (msg) => {
 
       try {
         const bytes = await node.exportAsync(exportSettings);
+        if (cancelRequested) {
+          figma.ui.postMessage({ type: 'exportCancelled' });
+          return;
+        }
         results.push({
           name: node.name,
           bytes: Array.from(bytes),

@@ -281,6 +281,48 @@
     return result;
   }
 
+  // Builds a native PDF /Outlines (bookmark) tree from an ordered list of page
+  // titles and attaches it to the document catalog. Structural only: no content
+  // streams, images or fonts are touched — bookmarks stay native PDF structure
+  // regardless of optimiseStreams/dedupeStreams. Each item's /Dest points at the
+  // matching page (indirect page ref + /Fit). A page title of null/'' falls back
+  // to "Page N". No-op for an empty title list.
+  function addOutlines(PDFLib, doc, pageTitles) {
+    if (!PDFLib || !PDFLib.PDFName) throw new TypeError('PDFLib (PDFName/PDFString/PDFNumber) is required');
+    if (!doc || typeof doc.save !== 'function') throw new TypeError('A pdf-lib PDFDocument is required');
+
+    const titles = Array.isArray(pageTitles) ? pageTitles : [];
+    if (!titles.length) return;
+
+    const { PDFName, PDFString, PDFNumber } = PDFLib;
+    const ctx = doc.context;
+
+    const items = [];
+    let prev = null;
+    for (let i = 0; i < titles.length; i++) {
+      const page = doc.getPage(i);
+      const item = ctx.obj({});
+      item.set(PDFName.of('Title'), PDFString.of(String(titles[i] == null ? `Page ${i + 1}` : titles[i])));
+      item.set(PDFName.of('Dest'), ctx.obj([page.ref, PDFName.of('Fit')]));
+      item.set(PDFName.of('Parent'), PDFName.of('Outlines')); // patched to root below
+      const ref = ctx.register(item);
+      items.push({ item, ref });
+      if (prev) prev.item.set(PDFName.of('Next'), ref);
+      prev = { item, ref };
+    }
+
+    const root = ctx.obj({});
+    root.set(PDFName.of('Type'), PDFName.of('Outlines'));
+    root.set(PDFName.of('Count'), PDFNumber.of(items.length));
+    root.set(PDFName.of('First'), items[0].ref);
+    root.set(PDFName.of('Last'), items[items.length - 1].ref);
+    const rootRef = ctx.register(root);
+
+    for (const { item } of items) item.set(PDFName.of('Parent'), rootRef);
+    doc.catalog.set(PDFName.of('Outlines'), rootRef);
+    doc.catalog.set(PDFName.of('PageMode'), PDFName.of('UseOutlines'));
+  }
+
   return {
     MM_TO_PT,
     CROP_MARK_GAP_MM,
@@ -290,5 +332,6 @@
     applyPrintMarks,
     looksLikeOperatorStream,
     reduceOperatorPrecision,
+    addOutlines,
   };
 });

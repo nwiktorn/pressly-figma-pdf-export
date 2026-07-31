@@ -282,6 +282,16 @@ input[type=range] { accent-color: var(--accent); }
 .prog-bar-bg { width: 260px; height: 7px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
 .prog-bar-fill { height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg,var(--g1),var(--g2),var(--g3)); transition: width .3s ease; }
 .prog-sub { font-size: 11.5px; color: var(--faint); font-family: var(--mono); }
+.prog-cancel { position: absolute; top: 18px; right: 18px; height: 30px; padding: 0 12px;
+  border: 1px solid var(--border-2); border-radius: 8px; background: var(--surface); color: var(--muted);
+  font: inherit; font-size: 12px; cursor: pointer; align-items: center; gap: 7px;
+  transition: background .14s, color .14s, border-color .14s; }
+.prog-cancel svg { width: 14px; height: 14px; flex: none; }
+.prog-cancel:not([hidden]) { display: inline-flex; }
+.prog-cancel:hover { border-color: var(--border); color: var(--fg); background: var(--surface-2); }
+.prog-cancel:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-soft); }
+body[data-theme="dark"] .prog-cancel { color: var(--faint); }
+body[data-theme="dark"] .prog-cancel:hover { color: var(--muted); }
 
 /* ── results ── */
 .results-card { display: none; margin-top: 14px; border: 1px solid #b7ecd2; border-radius: var(--r); overflow: hidden; }
@@ -486,6 +496,8 @@ input[type=range] { accent-color: var(--accent); }
       <div class="row"><span class="lbl" id="metaTitleLbl" style="flex:none;width:54px">Title</span><input class="form-input" id="metaTitle" placeholder="e.g. Lucja Nowak CV" aria-label="PDF title"></div>
       <div class="row"><span class="lbl" id="metaAuthorLbl" style="flex:none;width:54px">Author</span><input class="form-input" id="metaAuthor" placeholder="e.g. Lucja Nowak" aria-label="PDF author"></div>
       <div class="row"><span class="lbl" id="metaSubjectLbl" style="flex:none;width:54px">Subject</span><input class="form-input" id="metaSubject" placeholder="e.g. Curriculum Vitae" aria-label="PDF subject"></div>
+      <div class="divider"></div>
+      <label class="check" id="bookmarksCheckRow"><input type="checkbox" id="bookmarksCheck"><span class="lbl" id="bookmarksLbl">Bookmarks (from page names)</span><span class="badge" id="bookmarksBadge">off</span></label>
     </div>
   </div>
 
@@ -542,6 +554,10 @@ input[type=range] { accent-color: var(--accent); }
   <div class="prog-title" id="progTitle">Exporting...</div>
   <div class="prog-bar-bg"><div class="prog-bar-fill" id="progFill"></div></div>
   <div class="prog-sub" id="progSub"></div>
+  <button type="button" id="btnCancelExport" class="prog-cancel" aria-label="Cancel export" hidden>
+    <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M8 8l8 8M16 8l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <span id="btnCancelExportLbl">Cancel export</span>
+  </button>
 </div>
 
 <script>
@@ -553,7 +569,7 @@ let hasInit = false;
 let initialSelectedIds = new Set();
 let documentColorProfile = null;
 const thumbUrls = new Map();
-const S = { mode: 'multi', lang: 'en', theme: 'light', bleed: false, bleedMm: 3, cropMarks: false, optimize: 'standard', sizeBudget: false, budgetMb: 2 };
+const S = { mode: 'multi', lang: 'en', theme: 'light', bleed: false, bleedMm: 3, cropMarks: false, optimize: 'standard', sizeBudget: false, budgetMb: 2, bookmarks: false };
 
 // ─── DOM ──────────────────────────────────────────────────────────────────────
 const $ = id => document.getElementById(id);
@@ -608,6 +624,8 @@ const I18N = {
     margin: 'Margin',
     cropMarks: 'Crop marks',
     cropMarksBadge: 'crop marks',
+    bookmarks: 'Bookmarks (from page names)',
+    bookmarksBadge: 'bookmarks',
 
     metadata: 'PDF metadata',
     title: 'Title',
@@ -621,6 +639,9 @@ const I18N = {
     tokens: 'Tokens:',
     doneDownload: 'Done - download file',
     cancel: 'Cancel',
+    cancelExport: 'Cancel export',
+    exportCancelled: 'Export cancelled',
+    cancelledHint: 'Export was stopped. Nothing was saved.',
     exportPdf: 'Export PDF',
     progressExporting: 'Exporting...',
     fetching: 'Fetching from Figma...',
@@ -653,6 +674,7 @@ const I18N = {
     reportPdfSize: 'PDF size',
     reportImages: 'images',
     reportFonts: 'fonts',
+    reportBookmarks: 'bookmarks',
     reportColor: 'color',
     reportEditable: 'editability',
     reportArchive: 'ZIP archive',
@@ -723,6 +745,8 @@ const I18N = {
     margin: 'Margines',
     cropMarks: 'Znaczniki cięcia',
     cropMarksBadge: 'znaczniki cięcia',
+    bookmarks: 'Zakładki (na podstawie nazw stron)',
+    bookmarksBadge: 'zakładki',
 
     metadata: 'Metadane PDF',
     title: 'Tytuł',
@@ -736,6 +760,9 @@ const I18N = {
     tokens: 'Tokeny:',
     doneDownload: 'Gotowe - pobierz plik',
     cancel: 'Anuluj',
+    cancelExport: 'Anuluj eksport',
+    exportCancelled: 'Eksport anulowany',
+    cancelledHint: 'Eksport został przerwany. Nic nie zapisano.',
     exportPdf: 'Eksportuj PDF',
     progressExporting: 'Eksportuję...',
     fetching: 'Pobieranie z Figmy...',
@@ -768,6 +795,7 @@ const I18N = {
     reportPdfSize: 'rozmiar PDF',
     reportImages: 'obrazy',
     reportFonts: 'fonty',
+    reportBookmarks: 'zakładki',
     reportColor: 'kolor',
     reportEditable: 'edytowalność',
     reportArchive: 'archiwum ZIP',
@@ -894,6 +922,8 @@ function applyLocale() {
   $('metaTitle').setAttribute('aria-label', t('title'));
   $('metaAuthor').setAttribute('aria-label', t('author'));
   $('metaSubject').setAttribute('aria-label', t('subject'));
+  setText('#bookmarksLbl', t('bookmarks'));
+  setText('#bookmarksBadge', t('bookmarksBadge'));
   setText($('filename').closest('.card').querySelector('.ttl'), t('filename'));
   $('filename').placeholder = t('filenamePlaceholder');
   $('filename').setAttribute('aria-label', t('filename'));
@@ -915,6 +945,7 @@ function applyLocale() {
 
 function updateBadges() {
   $('bleedBadge').textContent = S.bleed ? S.bleedMm + ' mm' : t('off');
+  if ($('bookmarksBadge')) $('bookmarksBadge').textContent = S.bookmarks ? t('bookmarksBadge') : t('off');
 }
 
 function updateDocumentProfile() {
@@ -1039,6 +1070,7 @@ $('bleedMm').addEventListener('input', e => {
   updateBleedPreview();
 });
 $('cropCheck').addEventListener('change', e => { S.cropMarks = e.target.checked; updateBleedPreview(); });
+$('bookmarksCheck').addEventListener('change', e => { S.bookmarks = e.target.checked; updateBadges(); });
 
 // ─── Frame list ───────────────────────────────────────────────────────────────
 $('selectAll').addEventListener('click', () => {
@@ -1355,6 +1387,7 @@ function collectSettings() {
     bleed: S.bleed, bleedMm: S.bleedMm, cropMarks: S.cropMarks,
     optimize: S.optimize,
     sizeBudget: S.sizeBudget, budgetMb: S.budgetMb,
+    bookmarks: S.bookmarks,
     filename: $('filename').value, metaTitle: $('metaTitle').value, metaAuthor: $('metaAuthor').value, metaSubject: $('metaSubject').value,
   };
 }
@@ -1379,6 +1412,7 @@ function applySettings(s) {
   S.optimize = s.optimize || S.optimize;
   S.sizeBudget = !!s.sizeBudget;
   S.budgetMb = Math.max(0.1, s.budgetMb || 2);
+  S.bookmarks = !!s.bookmarks;
   syncQualityControls();
   const setCheck = (id, val, type = 'change') => {
     const el = $(id); if (el && typeof val === 'boolean') { el.checked = val; fire(el, type); }
@@ -1386,6 +1420,7 @@ function applySettings(s) {
   setCheck('bleedCheck', s.bleed);
   if (s.bleedMm != null) { $('bleedMm').value = s.bleedMm; fire($('bleedMm'), 'input'); }
   setCheck('cropCheck', s.cropMarks);
+  setCheck('bookmarksCheck', s.bookmarks);
   if (s.filename != null) $('filename').value = s.filename;
   if (s.metaTitle != null) $('metaTitle').value = s.metaTitle;
   if (s.metaAuthor != null) $('metaAuthor').value = s.metaAuthor;
@@ -1418,10 +1453,22 @@ function applyTemplate(tpl, ctx) {
 
 // ─── Export entry point ───────────────────────────────────────────────────────
 $('btnCancel').addEventListener('click', () => parent.postMessage({ pluginMessage: { type: 'close' } }, '*'));
+$('btnCancelExport').addEventListener('click', cancelExportUi);
 $('btnArrangePages').addEventListener('click', openArrangeModal);
 $('pageOrderModalClose').addEventListener('click', closeArrangeModal);
 $('pageOrderModalDone').addEventListener('click', closeArrangeModal);
-window.addEventListener('keydown', e => { if (e.key === 'Escape' && $('pageOrderModal').classList.contains('visible')) closeArrangeModal(); });
+// ESC handling: closes the arrange modal, or cancels an in-progress export
+// when the progress overlay is active. (They are mutually exclusive states.)
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if ($('pageOrderModal') && $('pageOrderModal').classList.contains('visible')) {
+    closeArrangeModal();
+    return;
+  }
+  if ($('overlay') && $('overlay').classList.contains('visible')) {
+    cancelExportUi();
+  }
+});
 // Focus trap: keep Tab focus inside the arrange modal while it's visible.
 window.addEventListener('keydown', e => {
   if (e.key !== 'Tab') return;
@@ -1440,6 +1487,8 @@ $('btnExport').addEventListener('click', () => {
   saveSettings();
   showProgress(t('fetching'), 0);
   $('resultsCard').classList.remove('visible');
+  // Arm the cancel control: visible while the overlay is active during export.
+  showCancelExport();
   parent.postMessage({ pluginMessage: { type: 'export', frameIds: ids } }, '*');
 });
 
@@ -1495,6 +1544,13 @@ window.onmessage = async evt => {
   if (msg.type === 'exportError') {
     exportErrors.push(`${msg.name}: ${msg.message}`);
   }
+  if (msg.type === 'exportCancelled') {
+    hideCancelExport();
+    hideProgress();
+    showCancelledNotice();
+    exportErrors = [];
+    return;
+  }
   if (msg.type === 'exportDone') {
     if (!msg.data.length) {
       hideProgress();
@@ -1531,7 +1587,7 @@ async function handleExportDone(data) {
     const reports = [];
     for (let i = 0; i < data.length; i++) {
       showProgress(t('exportFramePdf', { i: i + 1, n: data.length }), 70 + Math.round(i / data.length * 25), data[i].name);
-      const pdf = await buildSingleNativePdf(new Uint8Array(data[i].bytes));
+      const pdf = await buildSingleNativePdf(new Uint8Array(data[i].bytes), data[i].name);
       zip.file(fileName(i) + '.pdf', pdf);
       reports.push({
         name: fileName(i) + '.pdf',
@@ -1598,13 +1654,18 @@ async function buildMergedNativeBaseBytes(data) {
   const { PDFDocument } = PDFLib;
   const merged = await PDFDocument.create();
   setMeta(merged);
+  const pageTitles = [];
   for (let i = 0; i < data.length; i++) {
     const f = data[i];
     const src = await PDFDocument.load(new Uint8Array(f.bytes));
     const pages = await merged.copyPages(src, [...Array(src.getPageCount()).keys()]);
     pages.forEach(p => { merged.addPage(p); applyPrintOptions(p); });
+    for (let p = 0; p < pages.length; p++) pageTitles.push(f.name || '');
     if (data.length > 1) await pauseForPaint();
   }
+  // Bookmarks are a native PDF /Outlines structure (preserved by optimizeStreams
+  // + dedupeStreams, which only touch page content CharProcs and Form XObjects).
+  if (S.bookmarks) PDFCore.addOutlines(PDFLib, merged, pageTitles);
   return merged.save();
 }
 
@@ -1647,13 +1708,15 @@ async function buildMergedNativePdfWithBudget(data, budgetBytes) {
   return best;
 }
 
-async function buildSingleNativePdf(bytes) {
+async function buildSingleNativePdf(bytes, name) {
   const { PDFDocument } = PDFLib;
   const src = await PDFDocument.load(bytes);
   const doc = await PDFDocument.create();
   setMeta(doc);
-  const pages = await doc.copyPages(src, [...Array(src.getPageCount()).keys()]);
+  const pageCount = src.getPageCount();
+  const pages = await doc.copyPages(src, [...Array(pageCount).keys()]);
   pages.forEach(p => { doc.addPage(p); applyPrintOptions(p); });
+  if (S.bookmarks) PDFCore.addOutlines(PDFLib, doc, new Array(pageCount).fill(name || ''));
   return finalizeNativeDoc(doc, S.optimize);
 }
 
@@ -1689,6 +1752,34 @@ function showProgress(title, pct, sub = '') {
 }
 
 function hideProgress() { $('overlay').classList.remove('visible'); }
+
+// ─── Cancelable export ───────────────────────────────────────────────────────
+function showCancelExport() { $('btnCancelExport').removeAttribute('hidden'); }
+function hideCancelExport() { $('btnCancelExport').setAttribute('hidden', ''); }
+function cancelExportUi() {
+  showCancelExport();
+  parent.postMessage({ pluginMessage: { type: 'cancelExport' } }, '*');
+}
+
+function showCancelledNotice() {
+  const list = $('resultsList');
+  list.innerHTML = '';
+  const el = document.createElement('div');
+  el.className = 'result-item';
+  el.innerHTML = '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M8 8l8 8M16 8l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  const nameEl = document.createElement('span');
+  nameEl.className = 'result-name';
+  nameEl.textContent = t('exportCancelled');
+  const hint = document.createElement('span');
+  hint.className = 'result-size';
+  hint.textContent = t('cancelledHint');
+  hint.style.fontWeight = '400';
+  hint.style.opacity = '.6';
+  el.append(nameEl, hint);
+  list.appendChild(el);
+  $('resultsCard').classList.add('visible');
+  updateBtn();
+}
 
 function formatBytes(bytes) {
   const kb = bytes / 1024;
@@ -1759,6 +1850,7 @@ function appendPdfReport(list, name, report) {
   appendReportStat(summary, t('reportArtwork'), contentKindLabel(report.contentKind));
   appendReportStat(summary, t('reportImages'), String(report.resources.images));
   appendReportStat(summary, t('reportFonts'), String(report.resources.fonts));
+  if (report.outlineCount > 0) appendReportStat(summary, t('reportBookmarks'), String(report.outlineCount));
   appendReportStat(summary, t('reportEditable'), editabilityLabel(report.editability.level));
 
   const colorParts = [];

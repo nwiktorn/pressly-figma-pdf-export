@@ -325,6 +325,21 @@
     return hasVectorContent ? 'mixed' : 'raster-only';
   }
 
+  // Walks the catalog's /Outlines root only to read the (unsigned) item count.
+  // Read-only: never mutates the document. Returns 0 when absent or malformed,
+  // so it is safe to call on any PDF.
+  function readOutlineCount(PDFLib, doc) {
+    const { PDFName } = PDFLib;
+    const raw = doc.catalog && doc.catalog.get(PDFName.of('Outlines'));
+    if (!raw) return 0;
+    const dict = dictionary(PDFLib, doc.context, raw);
+    if (!dict) return 0;
+    if (dict.get(PDFName.of('Type')) !== PDFName.of('Outlines')) return 0;
+    const count = numberValue(dict.get(PDFName.of('Count')));
+    if (!Number.isFinite(count)) return 0;
+    return Math.max(0, Math.floor(Math.abs(count)));
+  }
+
   function combineContentKinds(kinds) {
     if (!kinds.length || kinds.every(kind => kind === 'vector')) return 'vector';
     if (kinds.every(kind => kind === 'raster-only')) return 'raster-only';
@@ -406,6 +421,7 @@
       documentColorProfileLabel: formatDocumentColorProfile(opts.documentColorProfile),
       resources: documentInspection.resources,
       colors: documentInspection.colors,
+      outlineCount: readOutlineCount(PDFLib, doc),
       pages: inspectedPages,
     };
   }

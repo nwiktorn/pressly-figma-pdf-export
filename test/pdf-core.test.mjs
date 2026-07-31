@@ -251,4 +251,31 @@ await test('optimizeStreams: reduces eligible content and leaves binary streams 
   assert.equal((await PDFDocument.load(await doc.save())).getPageCount(), 1);
 });
 
+await test('addOutlines: creates a readable /Outlines tree from page titles', async () => {
+  assert.equal(typeof PDFCore.addOutlines, 'function', 'addOutlines must exist');
+  const doc = await PDFDocument.create();
+  doc.addPage([100, 100]);
+  doc.addPage([100, 100]);
+  doc.addPage([100, 100]);
+  PDFCore.addOutlines(PDFLib, doc, ['Cover', 'Inner', 'Back']);
+
+  const reloaded = await PDFDocument.load(await doc.save());
+  const outlinesRoot = reloaded.context.lookup(reloaded.catalog.get(PDFName.of('Outlines')));
+  assert.ok(outlinesRoot, '/Outlines root present after roundtrip');
+  assert.equal(outlinesRoot.get(PDFName.of('Count')).asNumber(), 3, 'Count == page count');
+
+  const titles = [];
+  let item = outlinesRoot.get(PDFName.of('First'));
+  let seen = 0;
+  while (item && seen < 10) {
+    const node = reloaded.context.lookup(item);
+    assert.ok(node.get(PDFName.of('Dest')), 'each item has a /Dest');
+    assert.ok(node.get(PDFName.of('Title')), 'each item has a /Title');
+    titles.push(node.get(PDFName.of('Title')).value);
+    item = node.get(PDFName.of('Next'));
+    seen++;
+  }
+  assert.deepEqual(titles, ['Cover', 'Inner', 'Back'], 'titles preserve order via /Next');
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ' (with failures)' : ''}`);

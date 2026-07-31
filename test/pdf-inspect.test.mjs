@@ -6,6 +6,7 @@ const { PDFDocument, StandardFonts } = PDFLib;
 const require = createRequire(import.meta.url);
 const PDFInspect = require('../src/lib/pdf-inspect.js');
 const PDFCore = require('../src/lib/pdf-core.js');
+const PDFMerge = require('../src/lib/pdf-merge.js');
 
 let passed = 0;
 async function test(name, fn) {
@@ -132,6 +133,33 @@ await test('inspectPdf: leaves sources unassigned when page count does not match
   assert.equal(stats.pages[1].source, null);
   assert.equal(PDFInspect.formatDocumentColorProfile('DISPLAY_P3'), 'Display P3');
   assert.equal(PDFInspect.formatDocumentColorProfile(null), null);
+});
+
+await test('inspectPdf: reports /Outlines bookmark count when present', async () => {
+  const withBookmarks = await PDFDocument.create();
+  withBookmarks.addPage([120, 80]);
+  withBookmarks.addPage([120, 80]);
+  assert.equal(typeof PDFCore.addOutlines, 'function');
+  PDFCore.addOutlines(PDFLib, withBookmarks, ['First', 'Second']);
+  const stats = await PDFInspect.inspectPdf(PDFLib, await withBookmarks.save());
+  assert.equal(stats.outlineCount, 2, 'outlineCount reflects added bookmarks');
+
+  const plain = await PDFDocument.create();
+  plain.addPage([120, 80]);
+  const plainStats = await PDFInspect.inspectPdf(PDFLib, await plain.save());
+  assert.equal(plainStats.outlineCount, 0, 'no outlines -> 0');
+});
+
+await test('bookmarks survive dedupeStreams and stay readable on final bytes', async () => {
+  // Final pipeline runs dedupeStreams after addOutlines; bookmarks must persist
+  // (dedupe only repoints identical content/CharProcs/Form XObject streams,
+  // never the catalog /Outlines dictionary).
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < 3; i++) doc.addPage([120, 80]);
+  PDFCore.addOutlines(PDFLib, doc, ['Alpha', 'Beta', 'Gamma']);
+  PDFMerge.dedupeStreams(PDFLib, doc);
+  const stats = await PDFInspect.inspectPdf(PDFLib, await doc.save());
+  assert.equal(stats.outlineCount, 3, 'outlines survive the final pipeline');
 });
 
 console.log(`\n${passed} passed${process.exitCode ? ' (with failures)' : ''}`);
