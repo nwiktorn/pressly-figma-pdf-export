@@ -101,4 +101,16 @@ await test('product documentation and Community assets describe only native PDF 
   }
 });
 
+await test('generated ui.html bundles the preflight inspector (no stale build)', () => {
+  // build.mjs inlines src/lib/pdf-inspect.js (PDFInspect) and copies src/ui.html
+  // scripts verbatim into ui.html. If src was edited but ui.html was not
+  // regenerated, the inspector module is absent from the shipped plugin entry
+  // point — the exact regression where preflight existed in src/ but not in
+  // the built bundle. This guards against committing a stale ui.html.
+  const built = readFileSync('ui.html', 'utf8');
+  assert.match(built, /PDFInspect\.inspectPdf/);
+  assert.match(built, /id="vectorOutputCard"/);
+  assert.match(built, /className = 'report-file-name'/);
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ' (with failures)' : ''}`);
