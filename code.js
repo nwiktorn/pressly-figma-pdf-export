@@ -63,9 +63,11 @@ async function sendThumbnails(frames) {
 async function pushInit() {
   let frames = [];
   let selectedFrameIds = [];
+  let documentColorProfile = null;
   try {
     frames = getFrames();
     selectedFrameIds = getSelectedFrameIds();
+    documentColorProfile = figma.root && figma.root.documentColorProfile || null;
   } catch (err) {
     figma.ui.postMessage({
       type: 'scanError',
@@ -75,7 +77,13 @@ async function pushInit() {
   if (!cachedSettings) {
     try { cachedSettings = await figma.clientStorage.getAsync(SETTINGS_KEY); } catch (e) {}
   }
-  figma.ui.postMessage({ type: 'init', frames, selectedFrameIds, settings: cachedSettings || null });
+  figma.ui.postMessage({
+    type: 'init',
+    frames,
+    selectedFrameIds,
+    settings: cachedSettings || null,
+    documentColorProfile,
+  });
   sendThumbnails(frames);
 }
 
@@ -113,7 +121,7 @@ figma.ui.onmessage = async (msg) => {
     // Safety net: if Arrange Mode's window was somehow left enlarged,
     // shrink back to the compact default before the progress overlay shows.
     figma.ui.resize(NORMAL_SIZE.width, NORMAL_SIZE.height);
-    const { frameIds, format, scale } = msg;
+    const { frameIds } = msg;
     const results = [];
 
     for (let i = 0; i < frameIds.length; i++) {
@@ -128,9 +136,7 @@ figma.ui.onmessage = async (msg) => {
         name: node.name,
       });
 
-      const exportSettings = format === 'PNG'
-        ? { format: 'PNG', constraint: { type: 'SCALE', value: Math.min(scale || 3, 4) } }
-        : { format: 'PDF' };
+      const exportSettings = { format: 'PDF' };
 
       try {
         const bytes = await node.exportAsync(exportSettings);

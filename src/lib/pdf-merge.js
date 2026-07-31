@@ -1,4 +1,4 @@
-// Post-merge optimisation for the RGB (vector) path.
+// Post-merge optimisation for the native Figma PDF path.
 //
 // The plugin builds a multi-page PDF by loading each frame's PDF separately and
 // copyPages-ing them together. pdf-lib does NOT deduplicate objects across
@@ -8,8 +8,8 @@
 //
 // dedupeStreams collapses byte-for-byte identical stream objects (font files,
 // images, …) to a single copy and repoints every reference to it. It only ever
-// merges streams that are provably identical (hash + full byte compare), so it
-// can never change how the document renders.
+// merges streams whose bytes and serialized stream dictionaries match, so a
+// different ColorSpace, Decode array, mask, filter, or dimension stays intact.
 //
 // UMD: PDFLib is injected so this works both inlined in the browser (global
 // PDFLib) and required from Node tests (require('pdf-lib')).
@@ -46,25 +46,33 @@
     return null;
   }
 
+  function streamDictSignature(obj) {
+    const dict = streamDict(obj);
+    return dict && typeof dict.toString === 'function' ? dict.toString() : null;
+  }
+
   // Returns the number of duplicate stream objects removed.
   function dedupeStreams(PDFLib, doc) {
     const { PDFStream, PDFDict, PDFArray, PDFRef } = PDFLib;
     const ctx = doc.context;
 
-    // 1. Group streams by (length, hash); verify equality before treating as dup.
-    const groups = new Map();                 // key -> [{ ref, bytes }]
+    // 1. Group streams by (length, hash); verify bytes and dictionaries before
+    // treating streams as duplicates. The dictionary carries rendering semantics.
+    const groups = new Map();                 // key -> [{ ref, bytes, dictSignature }]
     const remap = new Map();                   // dup ref.tag -> canonical PDFRef
     const dupRefs = [];
     for (const [ref, obj] of ctx.enumerateIndirectObjects()) {
       if (!(obj instanceof PDFStream)) continue;
       const bytes = streamContents(obj);
       if (!bytes || !bytes.length) continue;
+      const dictSignature = streamDictSignature(obj);
+      if (!dictSignature) continue;
       const key = bytes.length + ':' + fnv1a(bytes);
       const bucket = groups.get(key);
-      if (!bucket) { groups.set(key, [{ ref, bytes }]); continue; }
-      const match = bucket.find(e => bytesEqual(e.bytes, bytes));
+      if (!bucket) { groups.set(key, [{ ref, bytes, dictSignature }]); continue; }
+      const match = bucket.find(e => e.dictSignature === dictSignature && bytesEqual(e.bytes, bytes));
       if (match) { remap.set(ref.tag, match.ref); dupRefs.push(ref); }
-      else bucket.push({ ref, bytes });
+      else bucket.push({ ref, bytes, dictSignature });
     }
     if (!remap.size) return 0;
 
@@ -139,7 +147,7 @@
 
   // Walk the document structure and collect refs that are safe to process as
   // operator streams: page /Contents, Type3 /CharProcs, Form XObjects.
-  // Everything else (images, ICC profiles, metadata, font data) is excluded.
+  // Everything else (images, metadata, font data, and binary resources) is excluded.
   function _collectAllowedRefs(PDFLib, ctx, doc) {
     const { PDFName, PDFRef, PDFArray } = PDFLib;
     const allowed = new Set();
@@ -173,174 +181,10 @@
     return allowed;
   }
 
-  function _collectImageRefs(PDFLib, ctx, doc) {
-    const { PDFName, PDFRef } = PDFLib;
-    const refs = [];
-    const seenImages = new Set();
-    const seenForms = new Set();
-
-    function addRef(ref) {
-      if (!(ref instanceof PDFRef) || seenImages.has(ref.tag)) return;
-      seenImages.add(ref.tag);
-      refs.push(ref);
-    }
-
-    function walkResources(resVal) {
-      const res = (resVal instanceof PDFRef) ? ctx.lookup(resVal) : resVal;
-      if (!res || typeof res.get !== 'function') return;
-
-      const xoDictRaw = res.get(PDFName.of('XObject'));
-      const xoDict = (xoDictRaw instanceof PDFRef) ? ctx.lookup(xoDictRaw) : xoDictRaw;
-      if (!xoDict || typeof xoDict.entries !== 'function') return;
-
-      for (const [, xv] of xoDict.entries()) {
-        const ref = xv instanceof PDFRef ? xv : null;
-        const xobj = ref ? ctx.lookup(ref) : xv;
-        const xdict = streamDict(xobj);
-        if (!xdict) continue;
-        const sub = xdict.get(PDFName.of('Subtype'));
-        const subtype = sub && sub.toString();
-        if (subtype === '/Image') {
-          addRef(ref);
-        } else if (subtype === '/Form' && ref && !seenForms.has(ref.tag)) {
-          seenForms.add(ref.tag);
-          walkResources(xdict.get(PDFName.of('Resources')));
-        }
-      }
-    }
-
-    for (const page of doc.getPages()) {
-      walkResources(page.node.get(PDFName.of('Resources')));
-    }
-
-    return refs;
-  }
-
-  function downscaleRgba(rgba, srcW, srcH, dstW, dstH) {
-    if (srcW === dstW && srcH === dstH) return rgba;
-    const out = new Uint8Array(dstW * dstH * 4);
-    const xRatio = srcW / dstW;
-    const yRatio = srcH / dstH;
-    for (let y = 0; y < dstH; y++) {
-      const sy = (y + 0.5) * yRatio - 0.5;
-      const y0 = Math.max(0, Math.floor(sy));
-      const y1 = Math.min(srcH - 1, y0 + 1);
-      const fy = sy - y0;
-      const wy0 = 1 - fy;
-      const wy1 = fy;
-      for (let x = 0; x < dstW; x++) {
-        const sx = (x + 0.5) * xRatio - 0.5;
-        const x0 = Math.max(0, Math.floor(sx));
-        const x1 = Math.min(srcW - 1, x0 + 1);
-        const fx = sx - x0;
-        const wx0 = 1 - fx;
-        const wx1 = fx;
-        const dstIdx = (y * dstW + x) * 4;
-        const i00 = (y0 * srcW + x0) * 4;
-        const i10 = (y0 * srcW + x1) * 4;
-        const i01 = (y1 * srcW + x0) * 4;
-        const i11 = (y1 * srcW + x1) * 4;
-        for (let c = 0; c < 4; c++) {
-          const top = rgba[i00 + c] * wx0 + rgba[i10 + c] * wx1;
-          const bot = rgba[i01 + c] * wx0 + rgba[i11 + c] * wx1;
-          out[dstIdx + c] = Math.round(top * wy0 + bot * wy1);
-        }
-      }
-    }
-    return out;
-  }
-
-  function dictName(obj) {
-    return obj && typeof obj.toString === 'function' ? obj.toString() : '';
-  }
-
-  function dictNumber(obj) {
-    if (!obj) return NaN;
-    if (typeof obj.asNumber === 'function') return obj.asNumber();
-    const n = Number(obj);
-    return Number.isFinite(n) ? n : NaN;
-  }
-
-  async function optimizeImages(PDFLib, tools, doc, opts) {
-    const { PDFName, PDFNumber, PDFRawStream, PDFStream } = PDFLib;
-    const ctx = doc.context;
-    const maxDim = opts && opts.maxDim != null ? opts.maxDim : 1800;
-    const jpegQuality = opts && opts.jpegQuality != null ? opts.jpegQuality : 82;
-    const minBytes = opts && opts.minBytes != null ? opts.minBytes : 128 * 1024;
-    const yieldNow = opts && typeof opts.yield === 'function' ? opts.yield : null;
-    const imageRefs = _collectImageRefs(PDFLib, ctx, doc);
-    const cache = new Map();
-    let processed = 0, bytesSaved = 0;
-
-    for (const ref of imageRefs) {
-      const obj = ctx.lookup(ref);
-      if (!(obj instanceof PDFStream)) continue;
-      const dict = obj.dict;
-      if (dictName(dict.get(PDFName.of('Subtype'))) !== '/Image') continue;
-      if (dictName(dict.get(PDFName.of('Filter'))) !== '/DCTDecode') continue;
-      if (dictName(dict.get(PDFName.of('ColorSpace'))) !== '/DeviceRGB') continue;
-      if (dict.get(PDFName.of('SMask')) || dict.get(PDFName.of('Mask')) || dict.get(PDFName.of('Decode'))) continue;
-
-      const width = dictNumber(dict.get(PDFName.of('Width')));
-      const height = dictNumber(dict.get(PDFName.of('Height')));
-      if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) continue;
-
-      const raw = streamContents(obj);
-      if (!raw || raw.length < 2 || raw[0] !== 0xff || raw[1] !== 0xd8) continue;
-
-      const maxEdge = Math.max(width, height);
-      const scale = maxDim > 0 ? Math.min(1, maxDim / maxEdge) : 1;
-      if (scale === 1 && raw.length < minBytes) continue;
-
-      const targetW = Math.max(1, Math.round(width * scale));
-      const targetH = Math.max(1, Math.round(height * scale));
-      const key = `${raw.length}:${fnv1a(raw)}:${targetW}x${targetH}:${jpegQuality}`;
-      let candidate = cache.get(key);
-      if (candidate == null) {
-        let decoded;
-        try { decoded = await tools.decodeJpeg(raw); }
-        catch (e) { cache.set(key, false); continue; }
-        if (!decoded || !decoded.rgba || !decoded.width || !decoded.height) { cache.set(key, false); continue; }
-        const rgba = (decoded.width === targetW && decoded.height === targetH)
-          ? decoded.rgba
-          : downscaleRgba(decoded.rgba, decoded.width, decoded.height, targetW, targetH);
-        let encoded;
-        try { encoded = await tools.encodeJpeg(rgba, targetW, targetH, jpegQuality); }
-        catch (e) { cache.set(key, false); continue; }
-        if (!(encoded instanceof Uint8Array)) encoded = new Uint8Array(encoded);
-        candidate = encoded.length < raw.length
-          ? { bytes: encoded, width: targetW, height: targetH }
-          : false;
-        cache.set(key, candidate);
-      }
-      if (!candidate) {
-        if (yieldNow) await yieldNow();
-        continue;
-      }
-
-      const newDict = ctx.obj({});
-      for (const [k, v] of dict.entries()) {
-        const ks = k.toString();
-        if (ks !== '/Filter' && ks !== '/Length' && ks !== '/DecodeParms') newDict.set(k, v);
-      }
-      newDict.set(PDFName.of('Filter'), PDFName.of('DCTDecode'));
-      newDict.set(PDFName.of('Length'), PDFNumber.of(candidate.bytes.length));
-      newDict.set(PDFName.of('Width'), PDFNumber.of(candidate.width));
-      newDict.set(PDFName.of('Height'), PDFNumber.of(candidate.height));
-      ctx.assign(ref, PDFRawStream.of(newDict, candidate.bytes));
-
-      bytesSaved += raw.length - candidate.bytes.length;
-      processed++;
-      if (yieldNow) await yieldNow();
-    }
-
-    return { processed, bytesSaved };
-  }
-
   // Reduce coordinate precision in all operator streams of `doc`, then re-deflate
   // at zlib level 9. Only processes streams on an explicit allowlist built by
   // walking the document structure (page /Contents, Type3 /CharProcs, Form
-  // XObjects). Binary streams such as ICC profiles or image data are never touched.
+  // XObjects). Binary streams such as image data are never touched.
   //   PDFLib   pdf-lib module (injected)
   //   pako     pako module (injected)
   //   PDFCore  pdf-core.js module (injected; provides reduceOperatorPrecision)
@@ -399,5 +243,5 @@
     return { processed, bytesSaved };
   }
 
-  return { dedupeStreams, optimizeStreams, optimizeImages, downscaleRgba };
+  return { dedupeStreams, optimizeStreams };
 });

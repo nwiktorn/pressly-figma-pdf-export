@@ -1,50 +1,67 @@
-# Figma Community listing
+# Listing Figma Community
 
-Copy and assets for publishing **Finally — Better exports for Figma** to the Figma Community.
-Publishing itself is done from Figma (Plugins → Manage → Publish); this file is
-the source of truth for the listing text.
+Tekst i checklist do publikacji **Finally — Better exports for Figma** w Figma
+Community. Publikacja odbywa się w Figmie: **Plugins → Manage → Publish**.
 
-## Name
+## Nazwa
+
 Finally — Better exports for Figma
 
-## Tagline (one line)
-Print-ready PDF export — CMYK, bleed, crop marks and PDF/X-1a.
+## Tagline
 
-## Description
-Export Figma frames to PDFs that are actually ready for print.
+Natywny PDF Figmy z wektorami, boxami wydruku i raportem struktury pliku.
 
-- **RGB vector PDF** — text and shapes stay crisp; merge frames into one
-  document or export each frame to a ZIP. Standard mode trims vector precision,
-  and Max additionally recompresses safe RGB JPEG images when it helps file size.
-- **CMYK PDF** — frames are rasterised to `DeviceCMYK` with an adjustable ink
-  limit (GCR) for coated or uncoated stock, with optional JPEG compression for
-  dramatically smaller files.
-- **PDF/X-1a** — embeds a Coated FOGRA39 OutputIntent so print shops get a
-  standards-compliant file out of the box.
-- **Bleed & crop marks** — real `TrimBox`/`BleedBox`, registration-colour marks
-  that print on every separation.
-- **Metadata** — title, author, dates and a document ID written into the PDF.
-- **Quality-of-life** — frame thumbnails, remembered settings, and filename
-  templates (`{name}`, `{index}`, `{date}`, `{time}`, `{w}`, `{h}`).
+## Opis
 
-Everything runs locally inside the plugin — no uploads, no network access.
+Eksportuj ramki Figmy do **natywnego PDF Figmy**, bez zamiany całej strony na
+obraz.
 
-## Tags
-pdf, export, print, cmyk, prepress, pdf-x, bleed, crop-marks
+- **Zachowaj wektory** — plugin eksportuje PDF bezpośrednio z Figmy, scala strony
+  w strukturze PDF i nie przepisuje artworku przez canvas. Tekst, ścieżki i inne
+  elementy pozostają tak edytowalne, jak zapisuje je sam Figma PDF.
+- **Jeden PDF albo osobne pliki** — połącz wybrane ramki w dokument wielostronicowy
+  lub pobierz osobne PDF-y w ZIP-ie. Ustaw kolejność stron metodą drag-and-drop.
+- **Boxy wydruku i znaczniki cięcia** — dodaj spad, `MediaBox`, `TrimBox`,
+  `BleedBox` oraz wektorowe crop marks bez rasteryzacji strony. Istniejący
+  `CropBox` jest rozszerzany razem z `MediaBox`, aby znaczniki nie zostały
+  obcięte przez viewer lub RIP.
+- **Mniejszy plik bez zmiany obrazów** — opcjonalna optymalizacja redukuje
+  precyzję współrzędnych w bezpiecznych strumieniach operatorów PDF. Obrazy i
+  wartości kolorów nie są ponownie kodowane.
+- **Rzetelny raport finalnego PDF-a** — po eksporcie zobacz liczbę stron, rozmiar,
+  wymiary i boxy w pt/mm, obrazy, fonty, strukturę źródłowego artworku `vector`
+  / `mixed` / `raster-only` (bez znaków dodanych przez plugin), wykryte
+  przestrzenie kolorów, profil dokumentu Figmy oraz ograniczenia edytowalności.
+- **Wygodna praca** — miniatury ram, pamiętane ustawienia, szablony nazw,
+  interfejs po polsku i angielsku oraz motyw jasny/ciemny.
 
-## Assets
-- `assets/icon.svg` — plugin icon (export to 128×128 PNG for the listing).
-- `publikacja/screenshots/01-rgb-vector-export.png` — RGB/vector export workflow.
-- `publikacja/screenshots/02-cmyk-print-settings.png` — CMYK print controls.
-- `publikacja/screenshots/03-dark-theme-workflow.png` — dark theme workflow.
-- `publikacja/screenshots/04-polish-interface.png` — Polish localization.
+Wszystko działa lokalnie we wtyczce — bez uploadów i bez dostępu do sieci.
 
-## Figma plugin ID
-`manifest.json` uses the Community plugin ID `1653737759217582417`.
+> PDF może zawierać zdjęcia, maski, efekty, przezroczystości lub fonty, które
+> ograniczają edycję w programach zewnętrznych. Raport opisuje wykrywalną
+> strukturę pliku; nie jest gwarancją pełnej edytowalności w każdym edytorze.
 
-## Pre-publish checklist
-- [ ] `npm run build` produces a current `ui.html`
-- [ ] `npm test` is green
-- [ ] Icon exported to PNG from `assets/icon.svg`
-- [x] Screenshot set prepared in `publikacja/screenshots/`
-- [ ] Test an RGB merge, a CMYK ZIP, and a PDF/X export on a real document
+## Tagi
+
+pdf, export, figma, vector, print, preflight, bleed, crop-marks
+
+## Assety
+
+- `assets/icon.svg` — ikona wtyczki; przed publikacją wyeksportuj ją jako PNG
+  128×128.
+- `publikacja/screenshots/` — katalog przeznaczony na **nowe** screenshoty
+  aktualnego workflowu. Historyczne obrazy zostały usunięte, bo pokazywały
+  nieistniejące już kontrolki.
+
+## Identyfikator wtyczki
+
+`manifest.json` używa identyfikatora Community `1653737759217582417`.
+
+## Checklist przed publikacją
+
+- [ ] `npm run build` generuje aktualny `ui.html`.
+- [ ] `npm test` jest zielone.
+- [ ] Ikona została wyeksportowana do PNG.
+- [ ] Wykonano nowe screenshoty aktualnego native-PDF workflowu.
+- [ ] Ręcznie sprawdzono jeden scalony PDF i jeden ZIP w prawdziwym dokumencie Figmy.
+- [ ] Zweryfikowano boxy, crop marks i raport po eksporcie.

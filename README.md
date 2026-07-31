@@ -1,84 +1,89 @@
 # Finally — Better exports for Figma
 
-Print-ready PDF export plugin for Figma.
+**Finally** eksportuje ramki Figmy jako **natywny PDF Figmy**. To jedyny format
+wyjściowy wtyczki: zachowuje to, co Figma zapisuje jako tekst, ścieżki i inne
+wektorowe struktury PDF, zamiast zamieniać całą stronę w obraz.
 
-- **RGB** — vector PDF (text/shapes stay crisp), multi-page merge or per-frame ZIP.
-  Merged PDFs deduplicate identical fonts/images across pages to keep files small.
-  The "Standard" preset trims vector precision, while "Max" also downscales safe
-  RGB JPEG images and recompresses them when that saves space.
-- **Size optimization** — Figma writes coordinates with 6 redundant decimals;
-  the RGB path can round them (2 dp standard, 1 dp maximum option), re-deflate
-  streams, and in Max mode recompress large photos. There is also a merged-PDF
-  size budget mode that tries Off → Standard → Max and stops at the first result
-  under your target.
-  See [`docs/size-optimization.md`](docs/size-optimization.md).
-- **CMYK** — raster PDF with `DeviceCMYK` images, ink-limit/GCR control, and
-  explicit DPI plus JPEG/Flate compression controls. JPEG encoding is chunked
-  so large frames yield the UI while they compress.
-- **PDF/X-1a** — embeds a Coated FOGRA39 OutputIntent for print shops.
-- **Bleed** (spad), **crop marks** in registration color, correct `TrimBox`/`BleedBox`,
-  white background, PDF metadata (title/author/dates/ID).
-- **Quality of life** — recursive frame discovery inside Figma sections, frame
-  thumbnails, initial selection mirrored from Figma and shown first in the picker,
-  English UI by default with Polish switcher, light/dark theme switcher, settings
-  remembered via `clientStorage`, always-visible page ordering for merged PDFs, filename
-  templates (`{name}`
-  `{index}` `{date}` `{time}` `{w}` `{h}`).
+Wtyczka działa lokalnie w Figmie — bez uploadów i bez połączeń sieciowych.
 
-Runs fully locally — no network access (see `manifest.json`).
+## Co otrzymujesz
 
-## UI — Aurora design
+- **Natywny PDF Figmy** — pojedynczy dokument wielostronicowy albo osobne PDF-y
+  w archiwum ZIP. Wtyczka pobiera PDF bezpośrednio z API eksportu Figmy i kopiuje
+  jego strony w strukturze PDF.
+- **Bez rasteryzacji artworku** — wtyczka nie tworzy pełnostronicowych obrazów,
+  nie korzysta z canvasa do przepisywania strony i nie zmienia istniejących danych
+  obrazów. Powtarzające się zasoby o identycznych bajtach i tym samym słowniku
+  PDF mogą zostać zapisane tylko raz w scalonym PDF-ie.
+- **Spad i znaczniki cięcia** — zapisane jako natywne boxy i operatory PDF:
+  `MediaBox`, `TrimBox`, `BleedBox` oraz wektorowe crop marks. Jeżeli PDF
+  źródłowy ma `CropBox`, wtyczka rozszerza go razem z `MediaBox`, aby znaczniki
+  nie zostały obcięte przez viewer lub RIP.
+- **Kontrolowana optymalizacja rozmiaru** — opcja Standard zaokrągla bezpiecznie
+  współrzędne operatorów do 2 miejsc dziesiętnych, a Max do 1 miejsca. Dane obrazów
+  i operandy koloru pozostają nietknięte. Limit rozmiaru dla scalonego PDF-a
+  automatycznie porównuje warianty Wył. → Standard → Max.
+- **Raport finalnego PDF-a** — po eksporcie pokazuje faktyczne parametry gotowego
+  pliku: strony, wielkość, boxy w pt/mm, obrazy, fonty, klasyfikację źródłowego
+  artworku (`vector`, `mixed`, `raster-only`) bez znaków cięcia dodanych przez
+  wtyczkę, wykryte przestrzenie kolorów i OutputIntent, profil dokumentu Figmy
+  oraz ostrożną ocenę edytowalności. W ZIP-ie raport jest wyświetlany osobno dla
+  każdego PDF-a.
+- **Praca wygodna na dużych plikach** — miniatury, kolejność stron, pamiętane
+  ustawienia, szablony nazw, motyw jasny/ciemny i interfejs EN/PL.
 
-The plugin uses the "Aurora" visual identity: a two-column layout (900 px wide),
-animated conic-gradient borders on selected options and the export button, and a
-Google/Gemini-spectrum colour palette (`#4285F4 / #9b72cb / #d96570 / #3ec6c0`).
-Animations are disabled automatically via `@media (prefers-reduced-motion)`.
+## Ważne ograniczenia
 
-The Aurora UI design is defined in-repo by the `src/ui.html` token block and
-component styles (`--g1..g4` palette, `--accent #5b5bf0`, `--r 14px`, animated
-conic-gradient borders). Match those tokens and component patterns when making
-UI changes. (The original design came from a self-contained local prototype
-that is not tracked in this repo.)
+„Natywny PDF Figmy” nie oznacza bezwarunkowej pełnej edytowalności w każdym
+programie. Figma może zapisać element jako tekst, wektor, ścieżkę lub obraz.
+Zdjęcia pozostają bitmapami; maski, efekty, przezroczystości, blend modes oraz
+fonty mogą ograniczać późniejszą edycję. Raport opisuje wykrywalną strukturę,
+ale nie jest gwarancją zachowania każdej właściwości w Adobe Illustratorze ani
+innym edytorze PDF.
 
-## Architecture
+Wtyczka raportuje profil **dokumentu Figmy** (`LEGACY`, `SRGB` lub `DISPLAY_P3`),
+gdy Figma go udostępnia. Nie deklaruje konwersji kolorystycznej. Jeśli drukarnia
+wymaga konkretnego procesu prepress, przekaż jej ten natywny PDF Figmy i wykonaj
+konwersję zgodnie z jej specyfikacją poza wtyczką.
 
-| File | Role |
+## Architektura
+
+| Plik | Rola |
 | --- | --- |
-| `manifest.json` | Figma plugin manifest. Declares `documentAccess: dynamic-page` and `networkAccess` (no domains — everything is bundled). |
-| `code.js` | Plugin sandbox. Enumerates exportable nodes on the current page and runs `exportAsync`. |
-| `src/ui.html` | **Source** for the plugin UI + all PDF-building logic. |
-| `ui.html` | **Generated** — `src/ui.html` with `pdf-lib`, `jszip`, `pako` inlined. Referenced by the manifest. Do not edit by hand. |
-| `src/lib/pdf-core.js` | Pure (DOM-free) CMYK PDF builder — unit-tested in Node. |
-| `src/lib/pdf-merge.js` | Cross-page stream (font/image) deduplication for merged RGB PDFs. |
-| `assets/CoatedFOGRA39.icc` | Default CMYK output profile (ECI, see `NOTICE.md`), embedded for PDF/X. |
-| `assets/icon.svg` | Community/plugin icon based on the Finally logo mark. |
-| `publikacja/screenshots/` | Prepared PNG screenshots for the Figma Community listing. |
-| `build.mjs` | Inlines the vendored libraries, `pdf-core`, and the ICC profile into `src/ui.html` → `ui.html`. |
-| `test/` | Node tests for the PDF core. Run `npm test`. |
+| `manifest.json` | Manifest Figmy: `documentAccess: dynamic-page` i brak dozwolonych domen sieciowych. |
+| `code.js` | Sandbox: znajduje eksportowalne elementy i zawsze wywołuje `exportAsync({ format: 'PDF' })`. Przekazuje też profil dokumentu Figmy. |
+| `src/ui.html` | **Źródło** interfejsu oraz pipeline'u budowania/scalania PDF. Edytuj ten plik. |
+| `ui.html` | **Wygenerowany** entry point: źródło z wbudowanymi bibliotekami. Nie edytuj ręcznie. |
+| `src/lib/pdf-core.js` | Czyste, testowalne helpery geometrii wydruku i bezpiecznej redukcji precyzji operatorów PDF. |
+| `src/lib/pdf-merge.js` | Deduplikacja identycznych strumieni oraz optymalizacja wyłącznie bezpiecznych strumieni operatorów. |
+| `src/lib/pdf-inspect.js` | Read-only preflight gotowego PDF-a używany przez UI i testy. |
+| `assets/icon.svg` | Ikona Community/wtyczki. |
+| `build.mjs` | Wbudowuje `pdf-lib`, `jszip`, `pako` i moduły aplikacji w `src/ui.html`, tworząc `ui.html`. |
+| `test/` | Testy Node dla rdzenia, inspektora i kontraktów native-PDF. |
 
-The libraries are inlined at build time so the plugin works offline and needs no
-network access, which keeps it compatible with Figma's `networkAccess` policy.
-`build.mjs` injects large vendor strings with replacement callbacks rather than
-plain replacement strings, so `$` sequences inside minified libraries cannot be
-misinterpreted by JavaScript's `String.replace`.
+Biblioteki są wbudowane podczas builda, dzięki czemu wtyczka działa offline i
+spełnia politykę `networkAccess` Figmy. `build.mjs` używa callbacków w
+`String.replace`, aby znaki `$` z minifikowanych bibliotek nie były interpretowane
+jako sekwencje zastępcze.
 
-## Development
+## Rozwój
 
 ```bash
-npm install        # fetch pdf-lib / jszip / pako into node_modules
-npm run build      # generate ui.html from src/ui.html
-npm run watch      # rebuild on changes to src/
-npm test           # run the PDF-core unit tests (Node)
+npm install        # instaluje zależności
+npm run build      # generuje ui.html z src/ui.html
+npm run watch      # przebudowuje ui.html po zmianach w src/
+npm test           # uruchamia pełny zestaw testów Node
 ```
 
-Then in Figma desktop: **Plugins → Development → Import plugin from manifest…**
-and pick `manifest.json`. After editing `src/ui.html` run `npm run build` and
-re-run the plugin.
+Następnie w Figma Desktop wybierz **Plugins → Development → Import plugin from
+manifest…** i wskaż `manifest.json`. Po zmianie `src/ui.html` uruchom
+`npm run build` i przeładuj wtyczkę.
 
-> Edit `src/ui.html`, never the generated `ui.html`.
+> Edytuj `src/ui.html`, nigdy wygenerowany `ui.html`.
 
-## Publishing
+## Publikacja
 
-The manifest uses the Figma Community plugin ID `1653737759217582417`.
-Community listing copy lives in [`docs/community.md`](docs/community.md), and
-the current screenshot set is in `publikacja/screenshots/`.
+Manifest używa identyfikatora Community `1653737759217582417`. Aktualny tekst
+listingu znajduje się w [`docs/community.md`](docs/community.md). Stare zrzuty
+interfejsu zostały celowo usunięte po zmianie workflowu; przed publikacją wykonaj
+nowe zrzuty z bieżącego `ui.html` lub z wtyczki zaimportowanej do Figmy.
