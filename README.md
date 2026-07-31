@@ -31,6 +31,14 @@ Wtyczka działa lokalnie w Figmie — bez uploadów i bez połączeń sieciowych
   każdego PDF-a.
 - **Praca wygodna na dużych plikach** — miniatury, kolejność stron, pamiętane
   ustawienia, szablony nazw, motyw jasny/ciemny i interfejs EN/PL.
+- **Anulowanie eksportu** — przycisk **Stop** oraz klawisz **Escape** przerywają
+  trwający eksport w dowolnym momencie. Anulowanie działa na granicy ramek
+  (`exportAsync` Figma nie da się przerwać w locie) i nie rasteryzuje żadnego
+  elementu — natywny strumień PDF pozostaje nietknięty.
+- **Zakładki PDF** — włącz opcję w karcie metadanych, a wtyczka doda natywne
+  outline'u `/Outlines` oparte na kolejności stron w dokumencie. Są one częścią
+  struktury PDF (każda zakładka ma `/Dest` do konkretnej strony) i przetrwają
+  optymalizację oraz deduplikację.
 
 ## Ważne ograniczenia
 

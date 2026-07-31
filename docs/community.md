@@ -34,6 +34,11 @@ obraz.
   przestrzenie kolorów, profil dokumentu Figmy oraz ograniczenia edytowalności.
 - **Wygodna praca** — miniatury ram, pamiętane ustawienia, szablony nazw,
   interfejs po polsku i angielsku oraz motyw jasny/ciemny.
+- **Anulowanie eksportu** — przycisk Stop i klawisz Escape przerywają trwający
+  eksport na granicy kolejnych ramek bez rasteryzacji.
+- **Zakładki PDF** — natywne outline'u `/Outlines` oparte na nazwach stron,
+  widoczne w każdym viewerze obsługującym zakładki, które przetrwają
+  optymalizację i deduplikację.
 
 Wszystko działa lokalnie we wtyczce — bez uploadów i bez dostępu do sieci.
 
@@ -43,7 +48,7 @@ Wszystko działa lokalnie we wtyczce — bez uploadów i bez dostępu do sieci.
 
 ## Tagi
 
-pdf, export, figma, vector, print, preflight, bleed, crop-marks
+pdf, export, figma, vector, print, preflight, bleed, crop-marks, bookmarks
 
 ## Assety
 
